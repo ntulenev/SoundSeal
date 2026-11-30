@@ -334,3 +334,7 @@ dotnet_diagnostic.CA2007.severity = none
 # xUnit schedules asynchronous test continuations on its test synchronization context.
 [*.Tests/**.cs]
 dotnet_diagnostic.CA2007.severity = none
+
+# Domain folders organize source files while the public types share one namespace.
+[MeetingRecorder.Domain/**.cs]
+dotnet_style_namespace_match_folder = false
