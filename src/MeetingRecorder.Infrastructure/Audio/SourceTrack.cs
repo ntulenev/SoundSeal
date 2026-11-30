@@ -2,21 +2,36 @@ using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Maps a device clock to the shared timeline and resamples one post-gain track.</summary>
+/// <summary>
+/// Maps a device clock to the shared timeline and resamples one post-gain track.
+/// </summary>
 internal sealed class SourceTrack
 {
     /// <summary>Starts a resampled track at the shared interval origin.</summary>
+    /// <param name="origin">
+    /// The shared timestamp at the start of this capture interval.
+    /// </param>
+    /// <param name="continueWithoutMicrophone">
+    /// Whether computer audio may continue while the microphone recovers.
+    /// </param>
     internal SourceTrack(long origin, bool continueWithoutMicrophone = false)
     {
         _origin = origin;
         _continueWithoutMicrophone = continueWithoutMicrophone;
     }
 
-    /// <summary>Warn after one second of the meeting timeline without located microphone audio.</summary>
+    /// <summary>
+    /// Warn after one second of the meeting timeline without located microphone audio.
+    /// </summary>
+    /// <param name="end">The exclusive output-frame boundary.</param>
     internal bool IsRecoveringAt(long end) =>
         _continueWithoutMicrophone && end - _lastTimedOutputEnd > RecordingFormat.SampleRate;
 
     /// <summary>Aligns the packet against previously written output frames.</summary>
+    /// <param name="packet">The native audio packet to align and resample.</param>
+    /// <param name="written">
+    /// The count of output frames already committed to the destination.
+    /// </param>
     internal void Add(AudioPacket packet, long written)
     {
         ArgumentNullException.ThrowIfNull(packet);
@@ -183,10 +198,17 @@ internal sealed class SourceTrack
         _segments.Enqueue((start, samples));
     }
 
-    /// <summary>Whether a buffered segment starts before the exclusive output-frame boundary.</summary>
+    /// <summary>
+    /// Whether a buffered segment starts before the exclusive output-frame boundary.
+    /// </summary>
+    /// <param name="end">The exclusive output-frame boundary.</param>
     internal bool HasSamplesBefore(long end) => _segments.TryPeek(out var segment) && segment.Start < end;
 
-    /// <summary>Fills the requested output slice with aligned samples and silence where needed.</summary>
+    /// <summary>
+    /// Fills the requested output slice with aligned samples and silence where needed.
+    /// </summary>
+    /// <param name="start">The first output-frame index to read.</param>
+    /// <param name="target">The output span to fill with samples.</param>
     internal void Read(long start, Span<float> target)
     {
         target.Clear();

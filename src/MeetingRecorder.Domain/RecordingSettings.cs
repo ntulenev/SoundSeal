@@ -12,12 +12,31 @@ public sealed record RecordingSettings
         RecordingMode mode = RecordingMode.Meeting)
         : this(microphoneId, outputId, folder, mode, RecordingLayout.SingleFile) { }
 
-    /// <summary>Pins the audio sources and file publication schedule for this session.</summary>
+    /// <summary>
+    /// Pins the audio sources and file publication schedule for this session.
+    /// </summary>
+    /// <param name="microphoneId">The microphone endpoint ID, or null if omitted.</param>
+    /// <param name="outputId">
+    /// The render endpoint ID, or null if loopback is omitted.
+    /// </param>
+    /// <param name="folder">The absolute destination folder.</param>
+    /// <param name="mode">The recording mode used in the filename.</param>
+    /// <param name="layout">Controls whether the recording is published in parts.</param>
     public RecordingSettings(EndpointId? microphoneId, EndpointId? outputId, RecordingFolder folder,
         RecordingMode mode, RecordingLayout layout)
         : this(microphoneId, outputId, folder, mode, layout, RecordingFileFormat.Wav) { }
 
-    /// <summary>Pins the sources, publication schedule and file encoding for this session.</summary>
+    /// <summary>
+    /// Pins the sources, publication schedule and file encoding for this session.
+    /// </summary>
+    /// <param name="microphoneId">The microphone endpoint ID, or null if omitted.</param>
+    /// <param name="outputId">
+    /// The render endpoint ID, or null if loopback is omitted.
+    /// </param>
+    /// <param name="folder">The absolute destination folder.</param>
+    /// <param name="mode">The recording mode used in the filename.</param>
+    /// <param name="layout">Controls whether the recording is published in parts.</param>
+    /// <param name="format">The audio encoding of the destination.</param>
     public RecordingSettings(EndpointId? microphoneId, EndpointId? outputId, RecordingFolder folder,
         RecordingMode mode, RecordingLayout layout, RecordingFileFormat format)
     {

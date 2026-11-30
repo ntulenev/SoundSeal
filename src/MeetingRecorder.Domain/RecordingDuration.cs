@@ -4,6 +4,7 @@ namespace MeetingRecorder.Domain;
 public readonly record struct RecordingDuration
 {
     /// <summary>Creates a duration from a nonnegative length of time.</summary>
+    /// <param name="value">The elapsed active recording time.</param>
     public RecordingDuration(TimeSpan value)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
@@ -14,6 +15,7 @@ public readonly record struct RecordingDuration
     public TimeSpan Value { get; }
 
     /// <summary>Validates an elapsed time supplied by a clock or a file reader.</summary>
+    /// <param name="value">The elapsed active recording time.</param>
     public static RecordingDuration FromTimeSpan(TimeSpan value) => new(value);
 
     /// <inheritdoc cref="FromTimeSpan"/>

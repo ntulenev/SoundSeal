@@ -11,7 +11,9 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingRecorder.DependencyInjection;
 
-/// <summary>Registers the lifetime window, display timer and recorder view model.</summary>
+/// <summary>
+/// Registers the lifetime window, display timer and recorder view model.
+/// </summary>
 internal static class ServiceCollectionExtensions
 {
     /// <summary>Adds the WPF presentation components to the host.</summary>
@@ -31,6 +33,6 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<RecorderViewModel>()
             .AddSingleton(provider => new MainWindow(provider.GetRequiredService<RecorderViewModel>(),
                 provider.GetRequiredService<FolderBrowserViewModel>(), provider.GetRequiredService<ISoundCheck>(),
-                logFolder, provider.GetService<ILogger<SoundCheckDialog>>()));
+                logFolder, provider.GetRequiredService<ILogger<SoundCheckDialog>>()));
     }
 }

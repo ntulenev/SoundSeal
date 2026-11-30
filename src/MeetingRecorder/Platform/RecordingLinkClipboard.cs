@@ -9,6 +9,7 @@ namespace MeetingRecorder.Platform;
 internal sealed class RecordingLinkClipboard
 {
     /// <summary>Creates a clipboard writer for escaped file links.</summary>
+    /// <param name="setText">The action that writes text to the clipboard.</param>
     internal RecordingLinkClipboard(Action<string> setText)
     {
         ArgumentNullException.ThrowIfNull(setText);
@@ -16,6 +17,7 @@ internal sealed class RecordingLinkClipboard
     }
 
     /// <summary>Writes the published recording as an absolute file URI.</summary>
+    /// <param name="file">The published recording file.</param>
     internal void Copy(RecordingFile file)
     {
         ArgumentNullException.ThrowIfNull(file);

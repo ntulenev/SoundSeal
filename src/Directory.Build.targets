@@ -6,6 +6,6 @@
 
   <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
     <!-- Test fixtures use inline values, while member ordering applies to every C# project. -->
-    <NoWarn>$(NoWarn);CS1591;SS0001;SS0002</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;SS0001;SS0002;SS0004;SS0005</NoWarn>
   </PropertyGroup>
 </Project>

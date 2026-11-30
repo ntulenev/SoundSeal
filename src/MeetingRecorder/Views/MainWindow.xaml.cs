@@ -17,12 +17,20 @@ namespace MeetingRecorder.Views;
 public partial class MainWindow : Window
 {
     /// <summary>Binds the recorder and folder chooser to their views.</summary>
+    /// <param name="model">The recorder state and commands bound to the window.</param>
+    /// <param name="browser">The state and commands bound to the folder chooser.</param>
+    /// <param name="soundCheck">The service that captures and plays test audio.</param>
+    /// <param name="logFolder">The directory used by the file error log.</param>
+    /// <param name="soundCheckLogger">
+    /// The logger passed to each sound-check dialog.
+    /// </param>
     internal MainWindow(RecorderViewModel model, FolderBrowserViewModel browser, ISoundCheck soundCheck,
-        RecordingFolder logFolder, ILogger<SoundCheckDialog>? soundCheckLogger = null)
+        RecordingFolder logFolder, ILogger<SoundCheckDialog> soundCheckLogger)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(browser);
         ArgumentNullException.ThrowIfNull(soundCheck);
+        ArgumentNullException.ThrowIfNull(soundCheckLogger);
         _soundCheck = soundCheck;
         _soundCheckLogger = soundCheckLogger;
         _model = model;
@@ -320,7 +328,7 @@ public partial class MainWindow : Window
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ISoundCheck _soundCheck;
-    private readonly ILogger<SoundCheckDialog>? _soundCheckLogger;
+    private readonly ILogger<SoundCheckDialog> _soundCheckLogger;
     private readonly RecorderViewModel _model;
     private readonly FolderBrowserViewModel _browser;
     private readonly RecordingFolder _logFolder;

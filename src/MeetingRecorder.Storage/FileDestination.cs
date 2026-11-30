@@ -5,20 +5,26 @@ using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.Storage;
 
-/// <summary>Reserves a unique path, counts captured frames and publishes a completed file.</summary>
+/// <summary>
+/// Reserves a unique path, counts captured frames and publishes a completed file.
+/// </summary>
 internal abstract partial class FileDestination : IRecordingDestination
 {
-    protected FileDestination(RecordingFile temporary, RecordingFile final, ILogger? logger)
+    /// <summary>Initializes the temporary path and the final publication path.</summary>
+    /// <param name="temporary">The path to the unfinished recording.</param>
+    /// <param name="final">The path to publish when writing completes.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    protected FileDestination(RecordingFile temporary, RecordingFile final, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(temporary);
         ArgumentNullException.ThrowIfNull(final);
+        ArgumentNullException.ThrowIfNull(logger);
         _temporary = temporary;
         _final = final;
-        _logger = logger ?? NullLogger.Instance;
+        _logger = logger;
     }
 
     internal FrameCount Frames { get; private set; }
@@ -57,17 +63,30 @@ internal abstract partial class FileDestination : IRecordingDestination
     }
 
     /// <summary>Reserves the file for a single recording.</summary>
-    internal static FileDestination Create(RecordingFolder folder, DateTime localTime, RecordingMode mode = RecordingMode.Meeting,
-        RecordingFileFormat format = RecordingFileFormat.Wav, ILogger? logger = null)
+    /// <param name="folder">The absolute destination folder.</param>
+    /// <param name="localTime">The local time used in the recording name.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    /// <param name="mode">The recording mode used in the filename.</param>
+    /// <param name="format">The audio encoding of the destination.</param>
+    internal static FileDestination Create(RecordingFolder folder, DateTime localTime, ILogger logger,
+        RecordingMode mode = RecordingMode.Meeting, RecordingFileFormat format = RecordingFileFormat.Wav)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(logger);
         var name = mode + RECORDING_NAME_SEPARATOR + localTime.ToString(RECORDING_TIMESTAMP_FORMAT, CultureInfo.InvariantCulture);
         return Reserve(folder, name, format, logger);
     }
 
-    /// <summary>Reserves a unique sibling for a storage-generated filename stem.</summary>
-    internal static FileDestination Reserve(RecordingFolder folder, string name, RecordingFileFormat format, ILogger? logger = null)
+    /// <summary>
+    /// Reserves a unique sibling for a storage-generated filename stem.
+    /// </summary>
+    /// <param name="folder">The absolute destination folder.</param>
+    /// <param name="name">The filename stem without its extension.</param>
+    /// <param name="format">The audio encoding of the destination.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    internal static FileDestination Reserve(RecordingFolder folder, string name, RecordingFileFormat format, ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         try
         {
             _ = Directory.CreateDirectory(folder.Value);
@@ -133,7 +152,13 @@ internal abstract partial class FileDestination : IRecordingDestination
         }
     }
 
-    /// <summary>Finalizes and publishes the recording or returns the surviving recovery path.</summary>
+    /// <summary>
+    /// Finalizes and publishes the recording or returns the surviving recovery path.
+    /// </summary>
+    /// <param name="emptyPolicy">Controls whether an empty recording is retained.</param>
+    /// <param name="problem">
+    /// An earlier interruption to include in the result, if present.
+    /// </param>
     internal RecordingResult Complete(EmptyRecordingPolicy emptyPolicy, RecordingProblem? problem)
     {
         if (!Enum.IsDefined(emptyPolicy))

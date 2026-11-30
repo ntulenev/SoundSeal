@@ -7,18 +7,25 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.ViewModels;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.Views;
 
-/// <summary>Owns a short audio check and releases the devices before returning to the recorder.</summary>
+/// <summary>
+/// Owns a short audio check and releases the devices before returning to the recorder.
+/// </summary>
 internal partial class SoundCheckDialog : Window
 {
-    internal SoundCheckDialog(ISoundCheck check, Endpoint? microphone, Endpoint? output, ILogger<SoundCheckDialog>? logger = null)
+    /// <summary>Binds the selected endpoints and audio check to the dialog.</summary>
+    /// <param name="check">Runs the audio sample capture and playback.</param>
+    /// <param name="microphone">The selected microphone, or null if omitted.</param>
+    /// <param name="output">The selected loopback endpoint, or null if omitted.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    internal SoundCheckDialog(ISoundCheck check, Endpoint? microphone, Endpoint? output, ILogger<SoundCheckDialog> logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         InitializeComponent();
         _check = check;
-        _logger = logger ?? NullLogger<SoundCheckDialog>.Instance;
+        _logger = logger;
         _microphone = microphone?.Id;
         _output = output?.Id;
         MicrophonePanel.Visibility = microphone is null ? Visibility.Collapsed : Visibility.Visible;

@@ -9,14 +9,23 @@ namespace MeetingRecorder.Storage;
 /// <summary>Streams mono PCM to a RIFF WAVE file.</summary>
 internal sealed class WaveDestination : FileDestination
 {
-    internal WaveDestination(Stream stream, RecordingFile temporary, RecordingFile final, ILogger? logger = null)
+    /// <summary>Creates a writer for an open RIFF WAVE stream.</summary>
+    /// <param name="stream">The writable stream for the temporary WAV file.</param>
+    /// <param name="temporary">The path to the unfinished recording.</param>
+    /// <param name="final">The path to publish when writing completes.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    internal WaveDestination(Stream stream, RecordingFile temporary, RecordingFile final, ILogger logger)
         : base(temporary, final, logger)
     {
         ArgumentNullException.ThrowIfNull(stream);
         _stream = stream;
     }
 
-    /// <summary>Verifies that both RIFF length fields can represent the next block.</summary>
+    /// <summary>
+    /// Verifies that both RIFF length fields can represent the next block.
+    /// </summary>
+    /// <param name="frames">The number of frames already accepted.</param>
+    /// <param name="additional">The number of frames in the next block.</param>
     internal static void CheckCapacity(FrameCount frames, FrameCount additional)
     {
         if (additional.Value > MAX_FRAMES - frames.Value)

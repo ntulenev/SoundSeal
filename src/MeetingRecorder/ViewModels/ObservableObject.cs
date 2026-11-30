@@ -12,13 +12,16 @@ internal abstract class ObservableObject : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Updates a backing field and raises property change notifications when the value changes.
+    /// Updates a backing field and raises property change notifications when the value
+    /// changes.
     /// </summary>
     /// <typeparam name="T">The property type.</typeparam>
     /// <param name="field">The backing field to update.</param>
     /// <param name="value">The new value.</param>
     /// <param name="propertyName">The name of the changed property.</param>
-    /// <returns><see langword="true"/> when the value changed. Otherwise <see langword="false"/>.</returns>
+    /// <returns>
+    /// <see langword="true"/> when the value changed. Otherwise <see langword="false"/>.
+    /// </returns>
     protected bool SetProperty<T>(
         ref T field,
         T value,

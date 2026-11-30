@@ -32,7 +32,7 @@ public sealed partial class RecorderViewModelTests
             var recorder = ReadyRecorder();
             var timer = new TestTimer();
             using var model = new RecorderViewModel(recorder.Object, Mock.Of<IDeviceCatalog>(), timer,
-                new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText));
+                new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText), new TestLogger<RecorderViewModel>());
             Assert.Null(model.CreateDragData(null));
 
             void Show(RecorderState state, RecordingResult result)

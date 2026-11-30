@@ -4,6 +4,10 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.Storage;
 using MeetingRecorder.TestSupport;
 
+using Microsoft.Extensions.Logging;
+
+using Moq;
+
 namespace MeetingRecorder.Infrastructure.Tests;
 
 /// <summary>Exercises independent WAV publication without a live audio endpoint or wall-clock waits.</summary>
@@ -16,7 +20,7 @@ public sealed class SegmentedRecordingTests : IDisposable
     {
         const int FRAMES = 15 * 60 * 16000;
         var settings = new RecordingSettings(null, "out", _folder.FullName, RecordingMode.Audio, RecordingLayout.QuarterHourParts);
-        using (var destination = await new WaveRecordingStore().CreateAsync(settings, token))
+        using (var destination = await new WaveRecordingStore(new TestLogger<WaveRecordingStore>()).CreateAsync(settings, token))
         {
             var second = new byte[16000 * sizeof(short)];
             for (var i = 0; i < 900; i++)
@@ -49,7 +53,7 @@ public sealed class SegmentedRecordingTests : IDisposable
     public Task PartsRoundTripWithoutDroppedOrDuplicatedSamples(int frames, int expectedFiles) =>
         TestDeadline.Run(async token =>
         {
-            using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Dictaphone, DateTime.Now, 3);
+            using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Dictaphone, DateTime.Now, 3, Mock.Of<ILogger>());
             var data = Enumerable.Range(1, frames * 2).Select(i => (byte)i).ToArray();
             writer.Append(new Pcm16Block(data.AsSpan(0, 2)));
             writer.Append(new Pcm16Block(data.AsSpan(2)));
@@ -73,7 +77,7 @@ public sealed class SegmentedRecordingTests : IDisposable
     [Fact(DisplayName = "A failed rollover cannot overwrite a completed part or replay its input block")]
     public Task FailedRolloverKeepsCommittedParts() => TestDeadline.Run(async token =>
     {
-        using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Meeting, DateTime.Now, 2);
+        using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Meeting, DateTime.Now, 2, Mock.Of<ILogger>());
         writer.Append(new Pcm16Block([1, 0, 2, 0, 3, 0]));
         var partial = Assert.Single(_folder.GetFiles("*.partial")).FullName;
         var collision = Path.ChangeExtension(partial, null);
@@ -94,7 +98,7 @@ public sealed class SegmentedRecordingTests : IDisposable
     [Fact(DisplayName = "An empty segmented session can retry canceled finalization and discard the reservation")]
     public Task CanceledCompletionMayBeRetried() => TestDeadline.Run(async token =>
     {
-        using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Meeting, DateTime.Now, 3);
+        using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Meeting, DateTime.Now, 3, Mock.Of<ILogger>());
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
         await canceled.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => writer.CompleteAsync(EmptyRecordingPolicy.Keep, null, canceled.Token));
@@ -111,7 +115,7 @@ public sealed class SegmentedRecordingTests : IDisposable
     public Task FailedReservationKeepsEarlierLinks() => TestDeadline.Run(async token =>
     {
         var location = _folder.CreateSubdirectory("recordings").FullName;
-        using var writer = new SegmentedFileDestination(location, RecordingMode.Audio, DateTime.Now, 2);
+        using var writer = new SegmentedFileDestination(location, RecordingMode.Audio, DateTime.Now, 2, Mock.Of<ILogger>());
         writer.Append(new Pcm16Block([1, 0, 2, 0]));
         var moved = Path.Combine(_folder.FullName, "offline");
         Directory.Move(location, moved);

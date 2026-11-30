@@ -5,10 +5,24 @@ using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>One endpoint's native sample layout and signed, normalized channel gains.</summary>
+/// <summary>
+/// One endpoint's native sample layout and signed, normalized channel gains.
+/// </summary>
 internal sealed class InputFormat
 {
-    /// <summary>Negotiates a native sample layout against the configured limits.</summary>
+    /// <summary>
+    /// Negotiates a native sample layout against the configured limits.
+    /// </summary>
+    /// <param name="rate">The input sample rate in frames per second.</param>
+    /// <param name="channels">The number of interleaved input channels.</param>
+    /// <param name="bits">The bit depth of one native sample.</param>
+    /// <param name="floating">Whether samples use floating-point encoding.</param>
+    /// <param name="speakerMask">
+    /// The native bit mask describing input channel positions.
+    /// </param>
+    /// <param name="options">
+    /// The capture limits, or null to use the default limits.
+    /// </param>
     internal InputFormat(int rate, int channels, int bits, bool floating, int speakerMask,
         AudioCaptureOptions? options = null)
     {
@@ -61,7 +75,10 @@ internal sealed class InputFormat
     /// <summary>Bytes occupied by a complete interleaved native frame.</summary>
     internal int Stride { get; }
 
-    /// <summary>Decodes and downmixes the first native frame at the fixed track gain.</summary>
+    /// <summary>
+    /// Decodes and downmixes the first native frame at the fixed track gain.
+    /// </summary>
+    /// <param name="frame">The bytes of one complete native frame.</param>
     internal float Decode(ReadOnlySpan<byte> frame)
     {
         if (frame.Length < Stride)

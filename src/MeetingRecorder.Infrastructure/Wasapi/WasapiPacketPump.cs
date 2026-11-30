@@ -7,10 +7,21 @@ using NAudio.CoreAudioApi;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Transfers packet ownership from WASAPI memory to the recorder's bounded queue.</summary>
+/// <summary>
+/// Transfers packet ownership from WASAPI memory to the recorder's bounded queue.
+/// </summary>
 internal sealed class WasapiPacketPump
 {
-    /// <summary>Reads one native capture buffer with its negotiated layout and device role.</summary>
+    /// <summary>
+    /// Reads one native capture buffer with its negotiated layout and device role.
+    /// </summary>
+    /// <param name="buffer">
+    /// The native adapter that acquires and releases audio buffers.
+    /// </param>
+    /// <param name="format">The audio encoding of the destination.</param>
+    /// <param name="loopback">
+    /// Whether the selected endpoint is a render loopback source.
+    /// </param>
     internal WasapiPacketPump(IWasapiBuffer buffer, InputFormat format, bool loopback)
     {
         ArgumentNullException.ThrowIfNull(buffer);
@@ -20,7 +31,12 @@ internal sealed class WasapiPacketPump
         _loopback = loopback;
     }
 
-    /// <summary>Copies pending packets and releases each buffer before delivering the packet.</summary>
+    /// <summary>
+    /// Copies pending packets and releases each buffer before delivering the packet.
+    /// </summary>
+    /// <param name="accept">
+    /// Consumes each copied packet after its native buffer is released.
+    /// </param>
     internal void Drain(Action<AudioPacket> accept)
     {
         ArgumentNullException.ThrowIfNull(accept);

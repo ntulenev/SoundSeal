@@ -6,17 +6,32 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Runs the normal capture pipeline against a bounded in-memory destination.</summary>
+/// <summary>
+/// Runs the normal capture pipeline against a bounded in-memory destination.
+/// </summary>
 internal sealed class SoundCheck : ISoundCheck
 {
-    public SoundCheck(IRecordingClock clock, AudioCaptureOptions options, ILogger<CaptureInterval>? logger = null)
+    /// <summary>Creates a sound check backed by the Windows audio devices.</summary>
+    /// <param name="clock">The shared monotonic clock used to align capture.</param>
+    /// <param name="options">The audio format and capture limits.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    public SoundCheck(IRecordingClock clock, AudioCaptureOptions options, ILogger<CaptureInterval> logger)
         : this(clock, (id, loopback) => WasapiEndpoint.Open(id, loopback, options), SoundCheckPlayback.ToneAsync,
             options.QueueCapacity, logger)
     { }
 
+    /// <summary>Creates a sound check with supplied device and tone adapters.</summary>
+    /// <param name="clock">The shared monotonic clock used to align capture.</param>
+    /// <param name="open">
+    /// Opens the selected native endpoint in capture or loopback mode.
+    /// </param>
+    /// <param name="tone">Plays the reference tone on the selected output.</param>
+    /// <param name="capacity">The maximum number of queued capture batches.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
     internal SoundCheck(IRecordingClock clock, Func<EndpointId, bool, IInputEndpoint> open,
-        Func<EndpointId, CancellationToken, Task> tone, int capacity, ILogger<CaptureInterval>? logger = null)
+        Func<EndpointId, CancellationToken, Task> tone, int capacity, ILogger<CaptureInterval> logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         _clock = clock;
         _open = open;
         _tone = tone;
@@ -51,7 +66,7 @@ internal sealed class SoundCheck : ISoundCheck
 
         // StopAsync owns shutdown and drains the mixer even when the dialog cancels startup.
         var interval = new CaptureInterval(microphone, output, _clock, _open, sample, Report,
-            problem => interrupted.TrySetResult(problem), _capacity, CancellationToken.None, _logger);
+            problem => interrupted.TrySetResult(problem), _capacity, _logger, CancellationToken.None);
         try
         {
             _ = await interval.Started.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -78,7 +93,9 @@ internal sealed class SoundCheck : ISoundCheck
     public Task PlayAsync(EndpointId? output, byte[] sample, CancellationToken cancellationToken) =>
         SoundCheckPlayback.SampleAsync(output, sample, cancellationToken);
 
-    /// <summary>Collects the first five seconds of mixed audio for sound-check playback.</summary>
+    /// <summary>
+    /// Collects the first five seconds of mixed audio for sound-check playback.
+    /// </summary>
     private sealed class SampleBuffer : IPcmSink
     {
         /// <inheritdoc/>
@@ -105,5 +122,5 @@ internal sealed class SoundCheck : ISoundCheck
     private readonly Func<EndpointId, bool, IInputEndpoint> _open;
     private readonly Func<EndpointId, CancellationToken, Task> _tone;
     private readonly int _capacity;
-    private readonly ILogger<CaptureInterval>? _logger;
+    private readonly ILogger<CaptureInterval> _logger;
 }

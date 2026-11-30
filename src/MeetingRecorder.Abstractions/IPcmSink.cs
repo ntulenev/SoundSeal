@@ -6,5 +6,6 @@ namespace MeetingRecorder.Abstractions;
 public interface IPcmSink
 {
     /// <summary>Consumes the entire block before returning to the mixer.</summary>
+    /// <param name="block">The complete block of PCM16 frames to consume.</param>
     void Append(Pcm16Block block);
 }

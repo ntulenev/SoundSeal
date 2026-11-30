@@ -20,7 +20,9 @@ public readonly record struct ActiveInterval
     /// <summary>Exclusive end on the same clock.</summary>
     public CaptureTimestamp End { get; }
 
-    /// <summary>Active recording time between the inclusive start and exclusive end.</summary>
+    /// <summary>
+    /// Active recording time between the inclusive start and exclusive end.
+    /// </summary>
     public RecordingDuration Duration => TimeSpan.FromTicks(End.Ticks - Start.Ticks);
 
     /// <summary>Number of complete output frames in this interval.</summary>

@@ -50,7 +50,7 @@ public sealed partial class RecorderViewModelTests
         folders.Setup(f => f.Open(new RecordingFile(files[1])));
         var timer = new TestTimer();
         var logFolder = new RecordingFolder(@"C:\SoundSeal logs");
-        using var services = new ServiceCollection().AddMeetingRecorderPresentation(logFolder)
+        using var services = new ServiceCollection().AddLogging().AddMeetingRecorderPresentation(logFolder)
             .AddSingleton(Mock.Of<ISoundCheck>()).AddSingleton(folders.Object)
             .AddSingleton(recorder.Object).AddSingleton(catalog.Object).AddSingleton<IUiTimer>(timer).BuildServiceProvider();
         var window = services.GetRequiredService<MainWindow>();

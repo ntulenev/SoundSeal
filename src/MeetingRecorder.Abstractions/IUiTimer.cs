@@ -1,6 +1,8 @@
 namespace MeetingRecorder.Abstractions;
 
-/// <summary>A presentation-only pulse. Ticks never advance the recording timeline.</summary>
+/// <summary>
+/// A presentation-only pulse. Ticks never advance the recording timeline.
+/// </summary>
 public interface IUiTimer
 {
     /// <summary>Raised on the presentation dispatcher.</summary>

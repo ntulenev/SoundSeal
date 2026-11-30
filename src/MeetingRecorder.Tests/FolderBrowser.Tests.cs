@@ -8,11 +8,21 @@ using MeetingRecorder.Storage;
 using MeetingRecorder.TestSupport;
 using MeetingRecorder.ViewModels;
 
+using Moq;
+
 namespace MeetingRecorder.Tests;
 
 /// <summary>Tests folder navigation.</summary>
 public sealed class FolderBrowserTests
 {
+    [Trait("Category", "Unit")]
+    [Fact(DisplayName = "Folder browsing requires an injected logger")]
+    public void FolderBrowserShouldRejectMissingLogger()
+    {
+        var catalog = Mock.Of<IFolderCatalog>();
+        Assert.Throws<ArgumentNullException>("logger", () => new FolderBrowserViewModel(catalog, null!));
+    }
+
     /// <summary>Folder browsing starts at the existing ancestor and navigates real Unicode paths.</summary>
     [Trait("Category", "Integration")]
     [Fact(DisplayName = "Folder browsing starts at the existing ancestor and navigates real Unicode paths")]
@@ -23,7 +33,7 @@ public sealed class FolderBrowserTests
             try
             {
                 var child = folder.CreateSubdirectory("January – planning");
-                var model = new FolderBrowserViewModel(new FolderCatalog());
+                var model = new FolderBrowserViewModel(new FolderCatalog(), new TestLogger<FolderBrowserViewModel>());
                 await model.OpenAsync(Path.Combine(folder.FullName, "missing", "nested"), cancellationToken);
                 model.PathText.Should().Be(folder.FullName);
                 model.Entries.Should().Equal(child.Name);
@@ -66,7 +76,7 @@ public sealed class FolderBrowserTests
         {
             var slow = new TaskCompletionSource<FolderListing>(TaskCreationOptions.RunContinuationsAsynchronously);
             var fast = Task.FromResult(new FolderListing(@"C:\new", ["folder"]));
-            var model = new FolderBrowserViewModel(new QueuedCatalog([slow.Task, fast]));
+            var model = new FolderBrowserViewModel(new QueuedCatalog([slow.Task, fast]), new TestLogger<FolderBrowserViewModel>());
             var first = model.OpenAsync(@"C:\old", cancellationToken);
             if (edit)
             {
@@ -98,7 +108,7 @@ public sealed class FolderBrowserTests
     public Task RootNavigationShouldKeepTheDriveList() =>
         TestDeadline.Run(async token =>
         {
-            var model = new FolderBrowserViewModel(new FolderCatalog());
+            var model = new FolderBrowserViewModel(new FolderCatalog(), new TestLogger<FolderBrowserViewModel>());
             await model.OpenAsync(string.Empty, token);
             await model.UpAsync(token);
             await model.EnterAsync(token);

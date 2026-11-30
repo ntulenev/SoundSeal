@@ -7,10 +7,16 @@ using NAudio.Wave;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Validates the WASAPI mix format before either endpoint enters capture.</summary>
+/// <summary>
+/// Validates the WASAPI mix format before either endpoint enters capture.
+/// </summary>
 internal static class WasapiFormatMapper
 {
-    /// <summary>Maps a native WAVEFORMAT descriptor to a validated decoder layout.</summary>
+    /// <summary>
+    /// Maps a native WAVEFORMAT descriptor to a validated decoder layout.
+    /// </summary>
+    /// <param name="wave">The native format descriptor returned by WASAPI.</param>
+    /// <param name="options">The capture format limits, or null for the defaults.</param>
     internal static InputFormat FromMixFormat(WaveFormat wave, AudioCaptureOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(wave);

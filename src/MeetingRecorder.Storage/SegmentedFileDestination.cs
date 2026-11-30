@@ -5,15 +5,28 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingRecorder.Storage;
 
-/// <summary>Seals each full part on the mixer worker while native capture continues feeding its queue.</summary>
+/// <summary>
+/// Seals each full part on the mixer worker while native capture continues feeding its
+/// queue.
+/// </summary>
 internal sealed class SegmentedFileDestination : IRecordingDestination
 {
-    /// <summary>Reserves the first part so folder and write errors are reported before device startup.</summary>
+    /// <summary>
+    /// Reserves the first part so folder and write errors are reported before device
+    /// startup.
+    /// </summary>
+    /// <param name="folder">The absolute destination folder.</param>
+    /// <param name="mode">The recording mode used in the filename.</param>
+    /// <param name="start">The local time used to name the first recording part.</param>
+    /// <param name="limit">The maximum number of frames in each part.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    /// <param name="format">The audio encoding of the destination.</param>
     internal SegmentedFileDestination(RecordingFolder folder, RecordingMode mode, DateTime start, FrameCount limit,
-        RecordingFileFormat format = RecordingFileFormat.Wav, ILogger? logger = null)
+        ILogger logger, RecordingFileFormat format = RecordingFileFormat.Wav)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentOutOfRangeException.ThrowIfZero(limit.Value);
+        ArgumentNullException.ThrowIfNull(logger);
         _folder = folder;
         _limit = limit;
         _format = format;
@@ -107,7 +120,7 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
     private readonly string _stem;
     private readonly FrameCount _limit;
     private readonly RecordingFileFormat _format;
-    private readonly ILogger? _logger;
+    private readonly ILogger _logger;
     private readonly List<RecordingResult> _parts = [];
     private FileDestination? _current;
     private RecordingProblem? _failure;

@@ -4,7 +4,9 @@ namespace MeetingRecorder.Domain;
 public sealed record RecordingResult
 {
     /// <summary>Creates a validated outcome of file publication.</summary>
-    /// <param name="path">Location of the published file or a retained partial file.</param>
+    /// <param name="path">
+    /// Location of the published file or a retained partial file.
+    /// </param>
     /// <param name="frames">Number of complete mono frames written.</param>
     /// <param name="problem">Interruption or storage error to show to the user.</param>
     /// <param name="published">Whether the final filename was published.</param>
@@ -46,6 +48,7 @@ public sealed record RecordingResult
     public IReadOnlyList<RecordingFile> PublishedFiles { get; private init; }
 
     /// <summary>Compares the session outcome and ordered file links by value.</summary>
+    /// <param name="other">The recording result to compare by value.</param>
     public bool Equals(RecordingResult? other) => other is not null && Path == other.Path
         && Frames == other.Frames && Problem == other.Problem && Published == other.Published
         && PublishedFiles.SequenceEqual(other.PublishedFiles);
@@ -66,7 +69,14 @@ public sealed record RecordingResult
         return hash.ToHashCode();
     }
 
-    /// <summary>Combines the committed frames, playable files and any recovery path of successive parts.</summary>
+    /// <summary>
+    /// Combines the committed frames, playable files and any recovery path of successive
+    /// parts.
+    /// </summary>
+    /// <param name="parts">The completed part results in recording order.</param>
+    /// <param name="problem">
+    /// An earlier interruption to include in the result, if present.
+    /// </param>
     public static RecordingResult CombineParts(IReadOnlyList<RecordingResult> parts, RecordingProblem? problem)
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -94,7 +104,13 @@ public sealed record RecordingResult
         return problem is null ? result : result.WithCaptureProblem(problem);
     }
 
-    /// <summary>Includes an earlier capture failure while preserving the file and its publication outcome.</summary>
+    /// <summary>
+    /// Includes an earlier capture failure while preserving the file and its publication
+    /// outcome.
+    /// </summary>
+    /// <param name="problem">
+    /// An earlier interruption to include in the result, if present.
+    /// </param>
     public RecordingResult WithCaptureProblem(RecordingProblem problem)
     {
         ArgumentNullException.ThrowIfNull(problem);

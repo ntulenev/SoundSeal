@@ -5,7 +5,9 @@ using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Converts the system performance counter to the timeline used by WASAPI.</summary>
+/// <summary>
+/// Converts the system performance counter to the timeline used by WASAPI.
+/// </summary>
 internal sealed class PerformanceClock : IRecordingClock
 {
     /// <inheritdoc/>

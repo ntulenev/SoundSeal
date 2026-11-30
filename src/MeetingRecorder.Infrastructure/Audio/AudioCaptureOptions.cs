@@ -5,7 +5,9 @@ using Microsoft.Extensions.Configuration;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Validated capture limits shared by device negotiation and the packet queue.</summary>
+/// <summary>
+/// Validated capture limits shared by device negotiation and the packet queue.
+/// </summary>
 internal sealed class AudioCaptureOptions
 {
     private AudioCaptureOptions(int minimum, int maximum, int channels, int capacity, FrozenSet<SampleEncoding> encodings)
@@ -38,10 +40,17 @@ internal sealed class AudioCaptureOptions
     /// <summary>Largest accepted native source channel count.</summary>
     internal int MaximumChannels { get; }
 
-    /// <summary>Maximum number of queued capture batches before an overload is reported.</summary>
+    /// <summary>
+    /// Maximum number of queued capture batches before an overload is reported.
+    /// </summary>
     internal int QueueCapacity { get; }
 
-    /// <summary>Reads and validates the AudioCapture configuration section at startup.</summary>
+    /// <summary>
+    /// Reads and validates the AudioCapture configuration section at startup.
+    /// </summary>
+    /// <param name="configuration">
+    /// The configuration root that contains the capture section.
+    /// </param>
     internal static AudioCaptureOptions Read(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

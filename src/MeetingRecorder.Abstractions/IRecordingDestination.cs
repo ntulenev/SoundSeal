@@ -6,5 +6,10 @@ namespace MeetingRecorder.Abstractions;
 public interface IRecordingDestination : IPcmSink, IDisposable
 {
     /// <summary>Closes the file and reports the published or recoverable path.</summary>
+    /// <param name="emptyPolicy">Controls whether an empty recording is retained.</param>
+    /// <param name="problem">
+    /// An earlier interruption to include in the result, if present.
+    /// </param>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     Task<RecordingResult> CompleteAsync(EmptyRecordingPolicy emptyPolicy, RecordingProblem? problem, CancellationToken cancellationToken);
 }
