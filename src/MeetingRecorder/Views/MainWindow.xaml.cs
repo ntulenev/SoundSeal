@@ -16,17 +16,6 @@ namespace MeetingRecorder.Views;
     Justification = "WPF owns the window and releases the token source in OnClosed.")]
 public partial class MainWindow : Window
 {
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly ISoundCheck _soundCheck;
-    private readonly ILogger<SoundCheckDialog>? _soundCheckLogger;
-    private readonly RecorderViewModel _model;
-    private readonly FolderBrowserViewModel _browser;
-    private readonly RecordingFolder _logFolder;
-    private bool _finishingExit;
-    private Point _dragOrigin;
-    private Rect? _fullBounds;
-    private WindowState _fullWindowState;
-
     /// <summary>Binds the recorder and folder chooser to their views.</summary>
     internal MainWindow(RecorderViewModel model, FolderBrowserViewModel browser, ISoundCheck soundCheck,
         RecordingFolder logFolder, ILogger<SoundCheckDialog>? soundCheckLogger = null)
@@ -42,7 +31,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         PreviewKeyDown += OnLogFolderShortcut;
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-        VersionLabel.Text = $"Version {version.Split('+')[0]}";
+        const char buildMetadataSeparator = '+';
+        VersionLabel.Text = $"Version {version.Split(buildMetadataSeparator)[0]}";
         DataContext = model;
         FolderPanel.DataContext = browser;
     }
@@ -327,4 +317,15 @@ public partial class MainWindow : Window
             HidePanel();
         }
     }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ISoundCheck _soundCheck;
+    private readonly ILogger<SoundCheckDialog>? _soundCheckLogger;
+    private readonly RecorderViewModel _model;
+    private readonly FolderBrowserViewModel _browser;
+    private readonly RecordingFolder _logFolder;
+    private bool _finishingExit;
+    private Point _dragOrigin;
+    private Rect? _fullBounds;
+    private WindowState _fullWindowState;
 }

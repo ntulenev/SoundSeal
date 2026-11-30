@@ -13,33 +13,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// interval. Starting another interval always allocates new queues and filter state.</summary>
 internal sealed partial class CaptureInterval
 {
-    private const long OPEN_BOUNDARY = -1;
-    private const int POLL_MILLISECONDS = 5;
-    private const long WATERMARK_PERIOD = 25 * TimeSpan.TicksPerMillisecond;
-    private const long REORDER_DELAY = 150 * TimeSpan.TicksPerMillisecond;
-    private const long FUTURE_TOLERANCE = 100 * TimeSpan.TicksPerMillisecond;
-    private const int MAX_BATCH_MESSAGES = 32;
-    private const int MAX_BATCH_BYTES = 128 * 1024;
-
-    private readonly Channel<List<Message>> _queue;
-    private readonly ILogger<CaptureInterval> _logger;
-    private readonly int _capacity;
-    private readonly bool _continueWithoutMicrophone;
-    private readonly long _created = Stopwatch.GetTimestamp();
-    private readonly TaskCompletionSource<CaptureTimestamp> _ready =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly IRecordingClock _clock;
-    private readonly Action<RecordingProblem> _interrupt;
-    private readonly TaskCompletionSource<List<Message>> _lastBatch = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Task _consumer;
-    private List<Message> _pending = [];
-    private int _pendingBytes;
-    private long _microphonePackets;
-    private long _outputPackets;
-    private long _lastMixedBatch;
-    private int? _queuedAtFailure;
-    private long _boundary = OPEN_BOUNDARY;
-
     /// <summary>Starts the native capture thread and asynchronous mixer for a single interval.</summary>
     internal CaptureInterval(EndpointId? microphone, EndpointId? outputId, IRecordingClock clock,
         Func<EndpointId, bool, IInputEndpoint> open, IPcmSink file,
@@ -273,4 +246,31 @@ internal sealed partial class CaptureInterval
     [LoggerMessage(2, LogLevel.Error, "Audio mixing or writing failed during {Stage} after {IntervalElapsed}. Queued batches={QueuedBatches}/{QueueCapacity}, written frames={WrittenFrames}.")]
     private static partial void LogMixFailure(ILogger logger, Exception exception, string stage, TimeSpan intervalElapsed,
         int queuedBatches, int queueCapacity, long writtenFrames);
+
+    private const long OPEN_BOUNDARY = -1;
+    private const int POLL_MILLISECONDS = 5;
+    private const long WATERMARK_PERIOD = 25 * TimeSpan.TicksPerMillisecond;
+    private const long REORDER_DELAY = 150 * TimeSpan.TicksPerMillisecond;
+    private const long FUTURE_TOLERANCE = 100 * TimeSpan.TicksPerMillisecond;
+    private const int MAX_BATCH_MESSAGES = 32;
+    private const int MAX_BATCH_BYTES = 128 * 1024;
+
+    private readonly Channel<List<Message>> _queue;
+    private readonly ILogger<CaptureInterval> _logger;
+    private readonly int _capacity;
+    private readonly bool _continueWithoutMicrophone;
+    private readonly long _created = Stopwatch.GetTimestamp();
+    private readonly TaskCompletionSource<CaptureTimestamp> _ready =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly IRecordingClock _clock;
+    private readonly Action<RecordingProblem> _interrupt;
+    private readonly TaskCompletionSource<List<Message>> _lastBatch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Task _consumer;
+    private List<Message> _pending = [];
+    private int _pendingBytes;
+    private long _microphonePackets;
+    private long _outputPackets;
+    private long _lastMixedBatch;
+    private int? _queuedAtFailure;
+    private long _boundary = OPEN_BOUNDARY;
 }

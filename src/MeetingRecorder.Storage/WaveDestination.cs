@@ -9,9 +9,6 @@ namespace MeetingRecorder.Storage;
 /// <summary>Streams mono PCM to a RIFF WAVE file.</summary>
 internal sealed class WaveDestination : FileDestination
 {
-    private const long MAX_FRAMES = (uint.MaxValue - 36L) / 2;
-    private readonly Stream _stream;
-
     internal WaveDestination(Stream stream, RecordingFile temporary, RecordingFile final, ILogger? logger = null)
         : base(temporary, final, logger)
     {
@@ -30,19 +27,24 @@ internal sealed class WaveDestination : FileDestination
 
     internal void WriteHeader()
     {
-        Span<byte> header = stackalloc byte[44];
-        "RIFF"u8.CopyTo(header);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[4..], (uint)(36 + (Frames.Value * 2)));
-        "WAVEfmt "u8.CopyTo(header[8..]);
-        BinaryPrimitives.WriteInt32LittleEndian(header[16..], 16);
-        BinaryPrimitives.WriteInt16LittleEndian(header[20..], 1);
-        BinaryPrimitives.WriteInt16LittleEndian(header[22..], 1);
-        BinaryPrimitives.WriteInt32LittleEndian(header[24..], RecordingFormat.SampleRate);
-        BinaryPrimitives.WriteInt32LittleEndian(header[28..], RecordingFormat.SampleRate * 2);
-        BinaryPrimitives.WriteInt16LittleEndian(header[32..], 2);
-        BinaryPrimitives.WriteInt16LittleEndian(header[34..], 16);
-        "data"u8.CopyTo(header[36..]);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[40..], (uint)(Frames.Value * 2));
+        ReadOnlySpan<byte> riffChunkId = "RIFF"u8;
+        ReadOnlySpan<byte> waveTypeAndFormatChunkId = "WAVEfmt "u8;
+        ReadOnlySpan<byte> dataChunkId = "data"u8;
+        var dataBytes = (uint)(Frames.Value * BYTES_PER_FRAME);
+
+        Span<byte> header = stackalloc byte[HEADER_BYTES];
+        riffChunkId.CopyTo(header);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[RIFF_CHUNK_SIZE_OFFSET..], RIFF_CHUNK_OVERHEAD_BYTES + dataBytes);
+        waveTypeAndFormatChunkId.CopyTo(header[WAVE_FORMAT_OFFSET..]);
+        BinaryPrimitives.WriteInt32LittleEndian(header[FORMAT_CHUNK_SIZE_OFFSET..], PCM_FORMAT_CHUNK_BYTES);
+        BinaryPrimitives.WriteInt16LittleEndian(header[FORMAT_TAG_OFFSET..], PCM_FORMAT_TAG);
+        BinaryPrimitives.WriteInt16LittleEndian(header[CHANNEL_COUNT_OFFSET..], RecordingFormat.ChannelCount);
+        BinaryPrimitives.WriteInt32LittleEndian(header[SAMPLE_RATE_OFFSET..], RecordingFormat.SampleRate);
+        BinaryPrimitives.WriteInt32LittleEndian(header[BYTE_RATE_OFFSET..], RecordingFormat.SampleRate * BYTES_PER_FRAME);
+        BinaryPrimitives.WriteInt16LittleEndian(header[BLOCK_ALIGN_OFFSET..], BYTES_PER_FRAME);
+        BinaryPrimitives.WriteInt16LittleEndian(header[BITS_PER_SAMPLE_OFFSET..], RecordingFormat.BitsPerSample);
+        dataChunkId.CopyTo(header[DATA_CHUNK_ID_OFFSET..]);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[DATA_CHUNK_SIZE_OFFSET..], dataBytes);
         _stream.Write(header);
     }
 
@@ -54,7 +56,7 @@ internal sealed class WaveDestination : FileDestination
 
     protected override void FinishFile()
     {
-        _stream.SetLength(44 + (Frames.Value * 2));
+        _stream.SetLength(HEADER_BYTES + (Frames.Value * BYTES_PER_FRAME));
         _stream.Position = 0;
         WriteHeader();
         if (_stream is FileStream file)
@@ -68,4 +70,23 @@ internal sealed class WaveDestination : FileDestination
     }
 
     protected override void CloseFile() => _stream.Dispose();
+
+    private const int HEADER_BYTES = 44;
+    private const int RIFF_CHUNK_SIZE_OFFSET = 4;
+    private const int WAVE_FORMAT_OFFSET = 8;
+    private const int FORMAT_CHUNK_SIZE_OFFSET = 16;
+    private const int FORMAT_TAG_OFFSET = 20;
+    private const int CHANNEL_COUNT_OFFSET = 22;
+    private const int SAMPLE_RATE_OFFSET = 24;
+    private const int BYTE_RATE_OFFSET = 28;
+    private const int BLOCK_ALIGN_OFFSET = 32;
+    private const int BITS_PER_SAMPLE_OFFSET = 34;
+    private const int DATA_CHUNK_ID_OFFSET = 36;
+    private const int DATA_CHUNK_SIZE_OFFSET = 40;
+    private const int RIFF_CHUNK_OVERHEAD_BYTES = HEADER_BYTES - WAVE_FORMAT_OFFSET;
+    private const int PCM_FORMAT_CHUNK_BYTES = 16;
+    private const short PCM_FORMAT_TAG = 1;
+    private const short BYTES_PER_FRAME = sizeof(short);
+    private const long MAX_FRAMES = (uint.MaxValue - RIFF_CHUNK_OVERHEAD_BYTES) / BYTES_PER_FRAME;
+    private readonly Stream _stream;
 }

@@ -11,14 +11,6 @@ namespace MeetingRecorder.ViewModels;
 /// <summary>Owns the folder chooser state and ignores superseded directory reads.</summary>
 internal sealed partial class FolderBrowserViewModel : ObservableObject
 {
-    private readonly IFolderCatalog _catalog;
-    private readonly ILogger<FolderBrowserViewModel> _logger;
-    private string? _directory;
-    private int _navigation;
-    private string _pathText = string.Empty;
-    private string _notice = string.Empty;
-    private IReadOnlyList<string> _entries = [];
-
     /// <summary>Uses the supplied catalog to browse folders and drives.</summary>
     public FolderBrowserViewModel(IFolderCatalog catalog, ILogger<FolderBrowserViewModel>? logger = null)
     {
@@ -123,4 +115,12 @@ internal sealed partial class FolderBrowserViewModel : ObservableObject
 
     [LoggerMessage(1, LogLevel.Error, "Folder lookup {Lookup} failed for {Path}.")]
     private static partial void LogBrowseFailure(ILogger logger, Exception exception, string? path, FolderLookup lookup);
+
+    private readonly IFolderCatalog _catalog;
+    private readonly ILogger<FolderBrowserViewModel> _logger;
+    private string? _directory;
+    private int _navigation;
+    private string _pathText = string.Empty;
+    private string _notice = string.Empty;
+    private IReadOnlyList<string> _entries = [];
 }

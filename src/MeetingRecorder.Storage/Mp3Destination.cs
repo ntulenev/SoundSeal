@@ -14,16 +14,6 @@ namespace MeetingRecorder.Storage;
 [SupportedOSPlatform("windows")]
 internal sealed class Mp3Destination : FileDestination
 {
-    private const int BIT_RATE = 48_000;
-    private const int SAMPLES_PER_MP3_FRAME = 576; // MPEG-2 Layer III at 16 kHz.
-    private readonly byte[] _pcm = new byte[RecordingFormat.SampleRate * sizeof(short) / 4];
-    private readonly int _streamIndex;
-    private readonly string _path;
-    private IMFSinkWriter? _writer;
-    private int _buffered;
-    private long _timestampTicks;
-    private bool _encodingFailed;
-
     internal Mp3Destination(RecordingFile temporary, RecordingFile final, ILogger? logger = null)
         : base(temporary, final, logger)
     {
@@ -74,10 +64,10 @@ internal sealed class Mp3Destination : FileDestination
             SubmitBuffer();
         }
 
-        // Align to an MPEG frame, then drain the encoder delay. Four silent frames also
+        // Align to an MPEG frame, then drain the encoder delay. Silent drain frames also
         // let Windows recognize very short clips. Padding does not count as captured time.
         var alignment = (SAMPLES_PER_MP3_FRAME - (Frames.Value % SAMPLES_PER_MP3_FRAME)) % SAMPLES_PER_MP3_FRAME;
-        var padding = alignment + (4 * SAMPLES_PER_MP3_FRAME);
+        var padding = alignment + (ENCODER_DRAIN_FRAMES * SAMPLES_PER_MP3_FRAME);
         _buffered = (int)padding * sizeof(short);
         Array.Clear(_pcm, 0, _buffered);
         SubmitBuffer();
@@ -115,12 +105,12 @@ internal sealed class Mp3Destination : FileDestination
 
     private static int Configure(IMFSinkWriter writer)
     {
-        var pcm = new WaveFormat(RecordingFormat.SampleRate, 16, 1);
+        var pcm = new WaveFormat(RecordingFormat.SampleRate, RecordingFormat.BitsPerSample, RecordingFormat.ChannelCount);
         var output = MediaFoundationEncoder.SelectMediaType(AudioSubtypes.MFAudioFormat_MP3, pcm, BIT_RATE)
             ?? throw new RecordingException("The Windows MP3 encoder is unavailable. Select WAV or install the Windows media features.");
         try
         {
-            if (output.AverageBytesPerSecond * 8 != BIT_RATE)
+            if (output.AverageBytesPerSecond * BITS_PER_BYTE != BIT_RATE)
             {
                 throw new RecordingException("The Windows MP3 encoder does not support 48 kbit/s. Select WAV.");
             }
@@ -181,4 +171,16 @@ internal sealed class Mp3Destination : FileDestination
             _ = Marshal.ReleaseComObject(buffer);
         }
     }
+
+    private const int BITS_PER_BYTE = 8;
+    private const int ENCODER_DRAIN_FRAMES = 4;
+    private const int BIT_RATE = 48_000;
+    private const int SAMPLES_PER_MP3_FRAME = 576; // MPEG-2 Layer III at 16 kHz.
+    private readonly byte[] _pcm = new byte[RecordingFormat.SampleRate * sizeof(short) / 4];
+    private readonly int _streamIndex;
+    private readonly string _path;
+    private IMFSinkWriter? _writer;
+    private int _buffered;
+    private long _timestampTicks;
+    private bool _encodingFailed;
 }

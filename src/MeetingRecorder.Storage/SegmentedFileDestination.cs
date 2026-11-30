@@ -8,16 +8,6 @@ namespace MeetingRecorder.Storage;
 /// <summary>Seals each full part on the mixer worker while native capture continues feeding its queue.</summary>
 internal sealed class SegmentedFileDestination : IRecordingDestination
 {
-    private readonly RecordingFolder _folder;
-    private readonly string _stem;
-    private readonly FrameCount _limit;
-    private readonly RecordingFileFormat _format;
-    private readonly ILogger? _logger;
-    private readonly List<RecordingResult> _parts = [];
-    private FileDestination? _current;
-    private RecordingProblem? _failure;
-    private bool _closed;
-
     /// <summary>Reserves the first part so folder and write errors are reported before device startup.</summary>
     internal SegmentedFileDestination(RecordingFolder folder, RecordingMode mode, DateTime start, FrameCount limit,
         RecordingFileFormat format = RecordingFileFormat.Wav, ILogger? logger = null)
@@ -28,7 +18,9 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
         _limit = limit;
         _format = format;
         _logger = logger;
-        var session = Guid.NewGuid().ToString("N")[..10];
+        const string guidWithoutHyphens = "N";
+        const int sessionIdLength = 10;
+        var session = Guid.NewGuid().ToString(guidWithoutHyphens)[..sessionIdLength];
         _stem = FormattableString.Invariant($"{mode}-{start:yyyy-MM-dd_HH-mm-ss}-{session}");
         _current = OpenNextPart();
     }
@@ -110,4 +102,14 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
         _current = null;
         return part;
     }
+
+    private readonly RecordingFolder _folder;
+    private readonly string _stem;
+    private readonly FrameCount _limit;
+    private readonly RecordingFileFormat _format;
+    private readonly ILogger? _logger;
+    private readonly List<RecordingResult> _parts = [];
+    private FileDestination? _current;
+    private RecordingProblem? _failure;
+    private bool _closed;
 }

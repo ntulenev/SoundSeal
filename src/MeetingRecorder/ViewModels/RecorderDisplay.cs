@@ -88,8 +88,12 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
             result is { Published: true, Path: not null }, result?.PublishedFiles ?? []);
     }
 
-    private double Meter(float peak) => State == RecorderState.Recording && peak > 0
-        ? Math.Clamp(1 + (20 * Math.Log10(peak) / 60), 0, 1) : 0;
+    internal static double ScalePeak(float peak) => peak > 0
+        ? Math.Clamp(1 + (AMPLITUDE_TO_DECIBELS * Math.Log10(peak) / METER_DECIBEL_RANGE), 0, 1) : 0;
+
+    internal static string DescribePeak(float peak) => peak >= SIGNAL_DETECTION_THRESHOLD ? "Signal detected" : "Silent";
+
+    private double Meter(float peak) => State == RecorderState.Recording ? ScalePeak(peak) : 0;
 
     private string Signal(float peak)
     {
@@ -100,9 +104,13 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
 
         if (State == RecorderState.Recording)
         {
-            return peak >= 0.001f ? "Signal detected" : "Silent";
+            return DescribePeak(peak);
         }
 
         return "Idle";
     }
+
+    private const int AMPLITUDE_TO_DECIBELS = 20;
+    private const int METER_DECIBEL_RANGE = 60;
+    private const float SIGNAL_DETECTION_THRESHOLD = 0.001f;
 }

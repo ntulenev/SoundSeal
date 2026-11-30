@@ -8,18 +8,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Commits chronological blocks, filling missing samples on either track with zero.</summary>
 internal sealed class IntervalMixer
 {
-    private const int BLOCK = 320;
-    private static readonly byte[] _silence = new byte[BLOCK * sizeof(short)];
-    private readonly float[] _micBuffer = new float[BLOCK];
-    private readonly float[] _outputBuffer = new float[BLOCK];
-    private readonly byte[] _pcm = new byte[BLOCK * 2];
-    private readonly IPcmSink _file;
-    private readonly Action<Levels> _meter;
-    private readonly SourceTrack _mic;
-    private readonly SourceTrack _output;
-    private readonly long _start;
-    private long _written;
-
     /// <summary>Aligns both tracks to the same clock origin and writes sequential PCM blocks.</summary>
     internal IntervalMixer(CaptureTimestamp start, IPcmSink file, Action<Levels> meter,
         bool continueWithoutMicrophone = false)
@@ -68,9 +56,9 @@ internal sealed class IntervalMixer
                 var output = _outputBuffer[i];
                 micPeak = Math.Max(micPeak, Math.Abs(mic));
                 outPeak = Math.Max(outPeak, Math.Abs(output));
-                var sample = (short)Math.Clamp(MathF.Round((mic + output) * 32768),
+                var sample = (short)Math.Clamp(MathF.Round((mic + output) * PCM16_AMPLITUDE),
                     short.MinValue, short.MaxValue);
-                BinaryPrimitives.WriteInt16LittleEndian(_pcm.AsSpan(i * 2), sample);
+                BinaryPrimitives.WriteInt16LittleEndian(_pcm.AsSpan(i * sizeof(short)), sample);
             }
 
             _file.Append(new Pcm16Block(_pcm.AsSpan(0, count * sizeof(short))));
@@ -78,4 +66,17 @@ internal sealed class IntervalMixer
             _written += count;
         }
     }
+
+    private const int PCM16_AMPLITUDE = short.MaxValue + 1;
+    private const int BLOCK = 320;
+    private static readonly byte[] _silence = new byte[BLOCK * sizeof(short)];
+    private readonly float[] _micBuffer = new float[BLOCK];
+    private readonly float[] _outputBuffer = new float[BLOCK];
+    private readonly byte[] _pcm = new byte[BLOCK * 2];
+    private readonly IPcmSink _file;
+    private readonly Action<Levels> _meter;
+    private readonly SourceTrack _mic;
+    private readonly SourceTrack _output;
+    private readonly long _start;
+    private long _written;
 }

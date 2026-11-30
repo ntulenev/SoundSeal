@@ -10,10 +10,6 @@ namespace SoundSeal.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class XmlDocumentationAnalyzer : DiagnosticAnalyzer
 {
-    private static readonly DiagnosticDescriptor MissingDocumentation = new(
-        "SS0001", "Missing XML documentation", "Add XML documentation to '{0}'",
-        "Documentation", DiagnosticSeverity.Error, isEnabledByDefault: true);
-
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(MissingDocumentation);
 
@@ -55,4 +51,8 @@ public sealed class XmlDocumentationAnalyzer : DiagnosticAnalyzer
 
     private static bool HasDocumentation(ISymbol symbol, CancellationToken cancellationToken) =>
         !string.IsNullOrWhiteSpace(symbol.GetDocumentationCommentXml(cancellationToken: cancellationToken));
+
+    private static readonly DiagnosticDescriptor MissingDocumentation = new(
+        "SS0001", "Missing XML documentation", "Add XML documentation to '{0}'",
+        "Documentation", DiagnosticSeverity.Error, isEnabledByDefault: true);
 }

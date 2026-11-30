@@ -4,6 +4,7 @@ using System.Windows.Controls;
 
 using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
+using MeetingRecorder.ViewModels;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -13,14 +14,6 @@ namespace MeetingRecorder.Views;
 /// <summary>Owns a short audio check and releases the devices before returning to the recorder.</summary>
 internal partial class SoundCheckDialog : Window
 {
-    private readonly ISoundCheck _check;
-    private readonly ILogger<SoundCheckDialog> _logger;
-    private readonly EndpointId? _microphone;
-    private readonly EndpointId? _output;
-    private CancellationTokenSource? _operation;
-    private byte[]? _sample;
-    private bool _closing;
-
     internal SoundCheckDialog(ISoundCheck check, Endpoint? microphone, Endpoint? output, ILogger<SoundCheckDialog>? logger = null)
     {
         InitializeComponent();
@@ -127,7 +120,15 @@ internal partial class SoundCheckDialog : Window
 
     private static void ShowPeak(ProgressBar meter, TextBlock signal, float peak)
     {
-        meter.Value = peak > 0 ? Math.Clamp(1 + (20 * Math.Log10(peak) / 60), 0, 1) : 0;
-        signal.Text = peak >= 0.001f ? "Signal detected" : "Silent";
+        meter.Value = RecorderDisplay.ScalePeak(peak);
+        signal.Text = RecorderDisplay.DescribePeak(peak);
     }
+
+    private readonly ISoundCheck _check;
+    private readonly ILogger<SoundCheckDialog> _logger;
+    private readonly EndpointId? _microphone;
+    private readonly EndpointId? _output;
+    private CancellationTokenSource? _operation;
+    private byte[]? _sample;
+    private bool _closing;
 }

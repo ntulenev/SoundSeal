@@ -9,17 +9,6 @@ namespace MeetingRecorder.Application;
 /// <summary>Owns transitions, active time and exactly one finalization per recording.</summary>
 public sealed partial class RecordingCoordinator : IRecorder, IDisposable
 {
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly ICaptureFactory _factory;
-    private readonly IRecordingClock _clock;
-    private readonly ILogger<RecordingCoordinator> _logger;
-    private Dictionary<string, object?> _recordingContext = [];
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private volatile RecorderSnapshot _snapshot = new(RecorderState.Ready);
-    private volatile ICaptureSession? _session;
-    private long _generation;
-    private int _disposed;
-
     /// <summary>Creates the session coordinator with its capture factory and shared clock.</summary>
     public RecordingCoordinator(ICaptureFactory factory, IRecordingClock clock, ILogger<RecordingCoordinator>? logger = null)
     {
@@ -259,4 +248,15 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     [LoggerMessage(2, LogLevel.Error, "Recording ended with {Problem}. Published={Published}, file={FilePath}, saved frames={SavedFrames}, published parts={PublishedParts}.")]
     private static partial void LogFileOutcome(ILogger logger, string problem, bool published, string? filePath,
         long savedFrames, int publishedParts);
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ICaptureFactory _factory;
+    private readonly IRecordingClock _clock;
+    private readonly ILogger<RecordingCoordinator> _logger;
+    private Dictionary<string, object?> _recordingContext = [];
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile RecorderSnapshot _snapshot = new(RecorderState.Ready);
+    private volatile ICaptureSession? _session;
+    private long _generation;
+    private int _disposed;
 }

@@ -8,8 +8,6 @@ namespace MeetingRecorder.Platform;
 /// <summary>Copies a local or network recording path as an escaped file URI.</summary>
 internal sealed class RecordingLinkClipboard
 {
-    private readonly Action<string> _setText;
-
     /// <summary>Creates a clipboard writer for escaped file links.</summary>
     internal RecordingLinkClipboard(Action<string> setText)
     {
@@ -22,20 +20,17 @@ internal sealed class RecordingLinkClipboard
     {
         ArgumentNullException.ThrowIfNull(file);
         var path = Path.GetFullPath(file.Value);
-        if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+        if (path.StartsWith(EXTENDED_UNC_PATH_PREFIX, StringComparison.OrdinalIgnoreCase))
         {
-            path = @"\\" + path[8..];
+            path = UNC_PATH_PREFIX + path[EXTENDED_UNC_PATH_PREFIX.Length..];
         }
-        else if (path.StartsWith(@"\\?\", StringComparison.Ordinal))
+        else if (path.StartsWith(EXTENDED_PATH_PREFIX, StringComparison.Ordinal))
         {
-            path = path[4..];
+            path = path[EXTENDED_PATH_PREFIX.Length..];
         }
 
-        var prefix = path.StartsWith(@"\\", StringComparison.Ordinal) ? "file:" : "file:///";
-        // Escape literal percent signs before Uri interprets them as escape sequences.
-        var escaped = path.Replace('\\', '/').Replace("%", "%25", StringComparison.Ordinal)
-            .Replace("#", "%23", StringComparison.Ordinal);
-        if (!Uri.TryCreate(prefix + escaped, UriKind.Absolute, out var uri))
+        var fileUri = GetFileUriPrefix(path) + EscapeFileUriPath(path);
+        if (!Uri.TryCreate(fileUri, UriKind.Absolute, out var uri))
         {
             throw new RecordingException("Could not create a file link for this recording path.");
         }
@@ -49,4 +44,27 @@ internal sealed class RecordingLinkClipboard
             throw new RecordingException("Could not access the clipboard. Try copying the link again.", ex);
         }
     }
+
+    private static string GetFileUriPrefix(string path) =>
+        path.StartsWith(UNC_PATH_PREFIX, StringComparison.Ordinal)
+            ? UNC_FILE_URI_PREFIX : LOCAL_FILE_URI_PREFIX;
+
+    private static string EscapeFileUriPath(string path) =>
+        path.Replace(WINDOWS_PATH_SEPARATOR, URI_PATH_SEPARATOR)
+            .Replace(URI_ESCAPE_MARKER, ESCAPED_URI_ESCAPE_MARKER, StringComparison.Ordinal)
+            .Replace(URI_FRAGMENT_MARKER, ESCAPED_URI_FRAGMENT_MARKER, StringComparison.Ordinal);
+
+    private const string UNC_PATH_PREFIX = @"\\";
+    private const string EXTENDED_UNC_PATH_PREFIX = @"\\?\UNC\";
+    private const string EXTENDED_PATH_PREFIX = @"\\?\";
+    private const string UNC_FILE_URI_PREFIX = "file:";
+    private const string LOCAL_FILE_URI_PREFIX = "file:///";
+    private const char WINDOWS_PATH_SEPARATOR = '\\';
+    private const char URI_PATH_SEPARATOR = '/';
+    private const string URI_ESCAPE_MARKER = "%";
+    private const string ESCAPED_URI_ESCAPE_MARKER = "%25";
+    private const string URI_FRAGMENT_MARKER = "#";
+    private const string ESCAPED_URI_FRAGMENT_MARKER = "%23";
+
+    private readonly Action<string> _setText;
 }

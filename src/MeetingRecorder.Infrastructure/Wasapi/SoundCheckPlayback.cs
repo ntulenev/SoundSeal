@@ -11,18 +11,18 @@ internal static class SoundCheckPlayback
 {
     internal static Task ToneAsync(EndpointId output, CancellationToken cancellationToken)
     {
-        var tone = new SignalGenerator(RecordingFormat.SampleRate, 1)
+        var tone = new SignalGenerator(RecordingFormat.SampleRate, RecordingFormat.ChannelCount)
         {
             Type = SignalGeneratorType.Sin,
-            Frequency = 440,
-            Gain = 0.15
+            Frequency = REFERENCE_TONE_FREQUENCY_HZ,
+            Gain = REFERENCE_TONE_GAIN
         };
-        return PlayAsync(output, tone.Take(TimeSpan.FromMilliseconds(500)).ToWaveProvider(), cancellationToken);
+        return PlayAsync(output, tone.Take(_referenceToneDuration).ToWaveProvider(), cancellationToken);
     }
 
     internal static async Task SampleAsync(EndpointId? output, byte[] sample, CancellationToken cancellationToken)
     {
-        using var wave = new RawSourceWaveStream(sample, 0, sample.Length, new WaveFormat(RecordingFormat.SampleRate, 16, 1));
+        using var wave = new RawSourceWaveStream(sample, 0, sample.Length, new WaveFormat(RecordingFormat.SampleRate, RecordingFormat.BitsPerSample, RecordingFormat.ChannelCount));
         await PlayAsync(output, wave, cancellationToken).ConfigureAwait(false);
     }
 
@@ -34,7 +34,7 @@ internal static class SoundCheckPlayback
                 using var devices = new MMDeviceEnumerator();
                 using var device = output is null ? devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
                     : devices.GetDevice(output.Value);
-                using var player = new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
+                using var player = new WasapiOut(device, AudioClientShareMode.Shared, true, PLAYBACK_LATENCY_MILLISECONDS);
                 var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 player.PlaybackStopped += (sender, e) => stopped.TrySetResult(e.Exception);
                 player.Init(source);
@@ -58,4 +58,9 @@ internal static class SoundCheckPlayback
                 throw DeviceErrors.Translate(true, ex);
             }
         }, cancellationToken);
+
+    private const int REFERENCE_TONE_FREQUENCY_HZ = 440;
+    private const double REFERENCE_TONE_GAIN = 0.15;
+    private const int PLAYBACK_LATENCY_MILLISECONDS = 100;
+    private static readonly TimeSpan _referenceToneDuration = TimeSpan.FromMilliseconds(500);
 }

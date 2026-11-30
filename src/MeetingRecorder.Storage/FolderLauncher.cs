@@ -9,8 +9,6 @@ namespace MeetingRecorder.Storage;
 /// <summary>Opens the containing folder in the operating system shell.</summary>
 public sealed class FolderLauncher : IFolderLauncher
 {
-    private readonly Action<string> _launch;
-
     /// <summary>Uses the Windows shell to open recording folders.</summary>
     public FolderLauncher() : this(Launch) { }
 
@@ -63,4 +61,6 @@ public sealed class FolderLauncher : IFolderLauncher
     {
         using var process = Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
     }
+
+    private readonly Action<string> _launch;
 }

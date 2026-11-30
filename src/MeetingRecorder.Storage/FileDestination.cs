@@ -12,12 +12,6 @@ namespace MeetingRecorder.Storage;
 /// <summary>Reserves a unique path, counts captured frames and publishes a completed file.</summary>
 internal abstract partial class FileDestination : IRecordingDestination
 {
-    private readonly RecordingFile _temporary;
-    private readonly RecordingFile _final;
-    private readonly ILogger _logger;
-    private bool _writeFailed;
-    private bool _closed;
-
     protected FileDestination(RecordingFile temporary, RecordingFile final, ILogger? logger)
     {
         ArgumentNullException.ThrowIfNull(temporary);
@@ -67,7 +61,7 @@ internal abstract partial class FileDestination : IRecordingDestination
         RecordingFileFormat format = RecordingFileFormat.Wav, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        var name = mode + "-" + localTime.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var name = mode + RECORDING_NAME_SEPARATOR + localTime.ToString(RECORDING_TIMESTAMP_FORMAT, CultureInfo.InvariantCulture);
         return Reserve(folder, name, format, logger);
     }
 
@@ -80,8 +74,8 @@ internal abstract partial class FileDestination : IRecordingDestination
             for (var suffix = 0; ; suffix++)
             {
                 var stem = suffix == 0 ? name : FormattableString.Invariant($"{name}-{suffix}");
-                var final = Path.Combine(folder.Value, stem + (format == RecordingFileFormat.Mp3 ? ".mp3" : ".wav"));
-                var temp = final + ".partial";
+                var final = Path.Combine(folder.Value, stem + (format == RecordingFileFormat.Mp3 ? MP3_EXTENSION : WAV_EXTENSION));
+                var temp = final + PARTIAL_EXTENSION;
                 if (File.Exists(final) || File.Exists(temp))
                 {
                     continue;
@@ -195,4 +189,16 @@ internal abstract partial class FileDestination : IRecordingDestination
     private static bool IsFileError(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
             or System.Security.SecurityException or COMException;
+
+    private const string RECORDING_NAME_SEPARATOR = "-";
+    private const string RECORDING_TIMESTAMP_FORMAT = "yyyy-MM-dd_HH-mm-ss";
+    private const string MP3_EXTENSION = ".mp3";
+    private const string WAV_EXTENSION = ".wav";
+    private const string PARTIAL_EXTENSION = ".partial";
+
+    private readonly RecordingFile _temporary;
+    private readonly RecordingFile _final;
+    private readonly ILogger _logger;
+    private bool _writeFailed;
+    private bool _closed;
 }

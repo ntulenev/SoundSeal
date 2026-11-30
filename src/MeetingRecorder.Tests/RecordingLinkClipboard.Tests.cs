@@ -35,7 +35,8 @@ public sealed class RecordingLinkClipboardTests
         {
             if (busy)
             {
-                Marshal.ThrowExceptionForHR(unchecked((int)0x800401D0)); // CLIPBRD_E_CANT_OPEN
+                const int clipboardCannotOpen = unchecked((int)0x800401D0);
+                Marshal.ThrowExceptionForHR(clipboardCannotOpen);
             }
 
             written = text;

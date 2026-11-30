@@ -111,8 +111,6 @@ public sealed class FolderBrowserTests
 
     private sealed class QueuedCatalog : IFolderCatalog
     {
-        private readonly Queue<Task<FolderListing>> _results;
-
         internal QueuedCatalog(IEnumerable<Task<FolderListing>> results)
         {
             _results = new(results);
@@ -120,5 +118,7 @@ public sealed class FolderBrowserTests
 
         public Task<FolderListing> ListAsync(string? path, FolderLookup lookup, CancellationToken cancellationToken) =>
             _results.Dequeue().WaitAsync(cancellationToken);
+
+        private readonly Queue<Task<FolderListing>> _results;
     }
 }

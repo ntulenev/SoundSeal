@@ -9,8 +9,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 [Trait("Category", "Unit")]
 public sealed class SourceTimingTests
 {
-    private static readonly InputFormat FORMAT = new(16000, 1, 16, false, 0);
-
     /// <summary>Unrecoverable device-position and QPC discontinuities interrupt capture.</summary>
     [Theory(DisplayName = "Unrecoverable device-position and QPC discontinuities interrupt capture")]
     [InlineData(999, 100000L, false)]
@@ -156,4 +154,6 @@ public sealed class SourceTimingTests
         silent.Should().OnlyContain(value => value == 0);
         active.Should().Contain(value => value > 0.05f);
     }
+
+    private static readonly InputFormat FORMAT = new(16000, 1, 16, false, 0);
 }

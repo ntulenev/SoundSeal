@@ -18,27 +18,23 @@ internal static class WasapiFormatMapper
         var mask = 0;
         if (wave is WaveFormatExtensible extended)
         {
-            // WAVEFORMATEXTENSIBLE.dwChannelMask follows WAVEFORMATEX and valid bits.
             var pointer = WaveFormat.MarshalToPtr(extended);
             try
             {
-                mask = Marshal.ReadInt32(pointer, 20);
+                mask = Marshal.ReadInt32(pointer, CHANNEL_MASK_OFFSET);
             }
             finally
             {
                 Marshal.FreeHGlobal(pointer);
             }
 
-            encoding = extended.SubFormat.ToString() switch
-            {
-                "00000001-0000-0010-8000-00aa00389b71" => WaveFormatEncoding.Pcm,
-                "00000003-0000-0010-8000-00aa00389b71" => WaveFormatEncoding.IeeeFloat,
-                _ => WaveFormatEncoding.Unknown
-            };
+            encoding = extended.SubFormat == _pcmSubformat ? WaveFormatEncoding.Pcm
+                : extended.SubFormat == _ieeeFloatSubformat ? WaveFormatEncoding.IeeeFloat
+                : WaveFormatEncoding.Unknown;
         }
 
         if (encoding is not (WaveFormatEncoding.Pcm or WaveFormatEncoding.IeeeFloat)
-            || wave.BlockAlign != wave.Channels * (wave.BitsPerSample / 8))
+            || wave.BlockAlign != wave.Channels * (wave.BitsPerSample / BITS_PER_BYTE))
         {
             throw new RecordingException("The selected device uses an unsupported audio format.");
         }
@@ -46,4 +42,9 @@ internal static class WasapiFormatMapper
         return new(wave.SampleRate, wave.Channels, wave.BitsPerSample,
             encoding == WaveFormatEncoding.IeeeFloat, mask, options);
     }
+
+    private const int CHANNEL_MASK_OFFSET = 20;
+    private const int BITS_PER_BYTE = 8;
+    private static readonly Guid _pcmSubformat = new("00000001-0000-0010-8000-00aa00389b71");
+    private static readonly Guid _ieeeFloatSubformat = new("00000003-0000-0010-8000-00aa00389b71");
 }

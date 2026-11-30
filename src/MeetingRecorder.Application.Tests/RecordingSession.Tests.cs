@@ -12,14 +12,6 @@ namespace MeetingRecorder.Application.Tests;
 [Trait("Category", "Unit")]
 public sealed class RecordingSessionTests : IDisposable
 {
-    private readonly Mock<IRecordingClock> _clock = new(MockBehavior.Strict);
-    private readonly Mock<ICaptureFactory> _factory = new(MockBehavior.Strict);
-    private readonly Mock<ICaptureSession> _session = new(MockBehavior.Strict);
-    private readonly RecordingSettings _settings = new("mic", "out", Path.GetTempPath());
-    private readonly RecordingCoordinator _recorder;
-    private long _now;
-    private long _frames;
-
     /// <summary>Creates a coordinator with a controllable capture session and clock.</summary>
     public RecordingSessionTests()
     {
@@ -314,4 +306,12 @@ public sealed class RecordingSessionTests : IDisposable
     // WASAPI signals a synchronous EventHandler from the capture thread.
     private void RaiseDeviceFailure() =>
         _session.Raise(s => s.Interrupted += null, _session.Object, EventArgs.Empty);
+
+    private readonly Mock<IRecordingClock> _clock = new(MockBehavior.Strict);
+    private readonly Mock<ICaptureFactory> _factory = new(MockBehavior.Strict);
+    private readonly Mock<ICaptureSession> _session = new(MockBehavior.Strict);
+    private readonly RecordingSettings _settings = new("mic", "out", Path.GetTempPath());
+    private readonly RecordingCoordinator _recorder;
+    private long _now;
+    private long _frames;
 }

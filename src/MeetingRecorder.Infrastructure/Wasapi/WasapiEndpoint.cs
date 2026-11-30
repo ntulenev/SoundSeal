@@ -8,11 +8,6 @@ namespace MeetingRecorder.Infrastructure.Wasapi;
 /// <summary>Owns a shared-mode microphone or loopback client on the capture thread.</summary>
 internal sealed class WasapiEndpoint : IInputEndpoint
 {
-    private readonly AudioClient _client;
-    private readonly WasapiPacketPump _packets;
-    private readonly bool _loopback;
-    private bool _started;
-
     private WasapiEndpoint(AudioClient client, InputFormat format, bool loopback,
         TimeSpan enginePeriod)
     {
@@ -84,10 +79,11 @@ internal sealed class WasapiEndpoint : IInputEndpoint
             try
             {
                 var wave = client.MixFormat;
+                const long requestedCaptureBufferTicks = 100 * TimeSpan.TicksPerMillisecond;
                 var format = WasapiFormatMapper.FromMixFormat(wave, options);
                 client.Initialize(AudioClientShareMode.Shared, loopback
                     ? AudioClientStreamFlags.Loopback : AudioClientStreamFlags.None,
-                    TimeSpan.TicksPerMillisecond * 100, 0, wave, Guid.Empty);
+                    requestedCaptureBufferTicks, 0, wave, Guid.Empty);
                 return new WasapiEndpoint(client, format, loopback,
                     TimeSpan.FromTicks(client.DefaultDevicePeriod));
             }
@@ -107,4 +103,9 @@ internal sealed class WasapiEndpoint : IInputEndpoint
             throw DeviceErrors.Translate(loopback, ex);
         }
     }
+
+    private readonly AudioClient _client;
+    private readonly WasapiPacketPump _packets;
+    private readonly bool _loopback;
+    private bool _started;
 }
