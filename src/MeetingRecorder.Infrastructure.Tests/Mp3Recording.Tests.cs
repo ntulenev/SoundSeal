@@ -5,7 +5,11 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.Storage;
 using MeetingRecorder.TestSupport;
 
+using Microsoft.Extensions.Logging;
+
 using NAudio.Wave;
+
+using Moq;
 
 namespace MeetingRecorder.Infrastructure.Tests;
 
@@ -31,8 +35,8 @@ public sealed class Mp3RecordingTests : IDisposable
         // Use a short boundary to exercise the production rollover without encoding 15 minutes in every test run.
         const int PART_SECONDS = 2;
         using var destination = layout == RecordingLayout.QuarterHourParts
-            ? new SegmentedFileDestination(settings.Folder, settings.Mode, DateTime.Now, PART_SECONDS * sampleRate, settings.Format)
-            : await new WaveRecordingStore().CreateAsync(settings, token);
+            ? new SegmentedFileDestination(settings.Folder, settings.Mode, DateTime.Now, PART_SECONDS * sampleRate, Mock.Of<ILogger>(), settings.Format)
+            : await new WaveRecordingStore(new TestLogger<WaveRecordingStore>()).CreateAsync(settings, token);
         for (var i = 0; i < PART_SECONDS; i++)
         {
             destination.Append(new Pcm16Block(second));
@@ -67,7 +71,7 @@ public sealed class Mp3RecordingTests : IDisposable
     {
         var settings = new RecordingSettings("mic", null, _folder.FullName, RecordingMode.Dictaphone,
             RecordingLayout.SingleFile, RecordingFileFormat.Mp3);
-        using var destination = await new WaveRecordingStore().CreateAsync(settings, token);
+        using var destination = await new WaveRecordingStore(new TestLogger<WaveRecordingStore>()).CreateAsync(settings, token);
         var bytes = new byte[frames * sizeof(short)];
         for (var i = Math.Max(0, frames - 160); i < frames; i++)
         {
@@ -97,7 +101,7 @@ public sealed class Mp3RecordingTests : IDisposable
     {
         var settings = new RecordingSettings(null, "out", _folder.FullName, RecordingMode.Audio,
             RecordingLayout.QuarterHourParts, RecordingFileFormat.Mp3);
-        using var destination = await new WaveRecordingStore().CreateAsync(settings, token);
+        using var destination = await new WaveRecordingStore(new TestLogger<WaveRecordingStore>()).CreateAsync(settings, token);
         Assert.EndsWith("Part-0001.mp3.partial", Assert.Single(_folder.GetFiles()).Name, StringComparison.Ordinal);
         var result = await destination.CompleteAsync(EmptyRecordingPolicy.Discard, "Start canceled.", token);
         Assert.Empty(result.PublishedFiles);

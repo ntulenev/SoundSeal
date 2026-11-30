@@ -15,7 +15,9 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingRecorder;
 
-/// <summary>Starts SoundSeal and owns the host until recording cleanup completes.</summary>
+/// <summary>
+/// Starts SoundSeal and owns the host until recording cleanup completes.
+/// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001",
     Justification = "WPF owns the application and releases the token source in OnExit.")]
 public partial class App : System.Windows.Application
@@ -41,7 +43,10 @@ public partial class App : System.Windows.Application
             }
             finally
             {
-                AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
+                if (_unhandledExceptionHandler is { } handler)
+                {
+                    AppDomain.CurrentDomain.UnhandledException -= handler;
+                }
                 _host.Dispose();
             }
         }
@@ -65,8 +70,15 @@ public partial class App : System.Windows.Application
             .AddMeetingRecorderInfrastructure(builder.Configuration)
             .AddMeetingRecorderPresentation(logFolder);
         _host = builder.Build();
-        _logger = _host.Services.GetRequiredService<ILogger<App>>();
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        var logger = _host.Services.GetRequiredService<ILogger<App>>();
+        _unhandledExceptionHandler = (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                LogUnhandledFailure(logger, exception, args.IsTerminating);
+            }
+        };
+        AppDomain.CurrentDomain.UnhandledException += _unhandledExceptionHandler;
         try
         {
             await _host.StartAsync(cancellationToken);
@@ -80,19 +92,11 @@ public partial class App : System.Windows.Application
         MainWindow.Show();
     }
 
-    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
-    {
-        if (_logger is { } logger && e.ExceptionObject is Exception exception)
-        {
-            LogUnhandledFailure(logger, exception, e.IsTerminating);
-        }
-    }
-
     [LoggerMessage(1, LogLevel.Critical, "Unhandled application exception. Terminating={Terminating}.")]
     private static partial void LogUnhandledFailure(ILogger logger, Exception exception, bool terminating);
 
     private static readonly TimeSpan _shutdownTimeout = TimeSpan.FromSeconds(30);
     private readonly CancellationTokenSource _lifetime = new();
     private IHost? _host;
-    private ILogger<App>? _logger;
+    private UnhandledExceptionEventHandler? _unhandledExceptionHandler;
 }

@@ -5,10 +5,20 @@ using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Commits chronological blocks, filling missing samples on either track with zero.</summary>
+/// <summary>
+/// Commits chronological blocks, filling missing samples on either track with zero.
+/// </summary>
 internal sealed class IntervalMixer
 {
-    /// <summary>Aligns both tracks to the same clock origin and writes sequential PCM blocks.</summary>
+    /// <summary>
+    /// Aligns both tracks to the same clock origin and writes sequential PCM blocks.
+    /// </summary>
+    /// <param name="start">The shared timestamp at the start of the interval.</param>
+    /// <param name="file">The sink for consecutive mixed PCM blocks.</param>
+    /// <param name="meter">Receives live peaks for both input streams.</param>
+    /// <param name="continueWithoutMicrophone">
+    /// Whether computer audio may continue while the microphone recovers.
+    /// </param>
     internal IntervalMixer(CaptureTimestamp start, IPcmSink file, Action<Levels> meter,
         bool continueWithoutMicrophone = false)
     {
@@ -24,13 +34,17 @@ internal sealed class IntervalMixer
     internal long WrittenFrames => _written;
 
     /// <summary>Routes a device packet to its corresponding source timeline.</summary>
+    /// <param name="packet">The native audio packet to align and resample.</param>
     internal void Add(AudioPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         (packet.Loopback ? _output : _mic).Add(packet, _written);
     }
 
-    /// <summary>Writes complete output frames up to the exclusive clock watermark.</summary>
+    /// <summary>
+    /// Writes complete output frames up to the exclusive clock watermark.
+    /// </summary>
+    /// <param name="boundary">The exclusive shared-clock cutoff.</param>
     internal void Drain(long boundary)
     {
         var frames = new ActiveInterval(_start, Math.Max(_start, boundary)).Frames.Value;

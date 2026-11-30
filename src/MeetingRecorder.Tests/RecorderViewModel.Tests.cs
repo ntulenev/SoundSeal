@@ -46,7 +46,7 @@ public sealed partial class RecorderViewModelTests
             catalog.Setup(c => c.ReadAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).ReturnsAsync(new Devices([mic], [output, defaultOut]));
             var timer = new TestTimer();
             using var model = new RecorderViewModel(recorder.Object, catalog.Object, timer,
-                new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText));
+                new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText), new TestLogger<RecorderViewModel>());
             await model.InitializeAsync(cancellationToken);
             model.Output.Should().Be(defaultOut);
             model.Output = output;
@@ -169,7 +169,7 @@ public sealed partial class RecorderViewModelTests
             catalog.Setup(c => c.ReadAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).ReturnsAsync(new Devices(hasMic ? [device] : [],
                 hasOutput ? [device] : []));
             using var model = new RecorderViewModel(recorder.Object, catalog.Object,
-                new TestTimer(), new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText));
+                new TestTimer(), new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText), new TestLogger<RecorderViewModel>());
             await model.InitializeAsync(cancellationToken);
             model.CanStart.Should().BeFalse();
             model.Display.Detail.Should().Contain(notice);
@@ -191,7 +191,7 @@ public sealed partial class RecorderViewModelTests
                 .Throws(new RecordingException("Windows audio is unavailable."))
                 .ReturnsAsync(new Devices([endpoint], [endpoint]));
             using var model = new RecorderViewModel(recorder.Object, catalog.Object,
-                new TestTimer(), new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText));
+                new TestTimer(), new FolderLauncher(), new RecordingLinkClipboard(Clipboard.SetText), new TestLogger<RecorderViewModel>());
             await model.InitializeAsync(cancellationToken);
             model.CanStart.Should().BeTrue();
             await model.RefreshDevicesAsync(cancellationToken);
@@ -215,7 +215,7 @@ public sealed partial class RecorderViewModelTests
         var launcher = new TestLauncher();
         using var model = new RecorderViewModel(recorder.Object,
             new Mock<IDeviceCatalog>(MockBehavior.Strict).Object, timer, launcher,
-            new RecordingLinkClipboard(Clipboard.SetText));
+            new RecordingLinkClipboard(Clipboard.SetText), new TestLogger<RecorderViewModel>());
         model.OpenFolder();
         Assert.Equal(model.Folder, launcher.Path);
         model.Folder = "relative";
@@ -296,7 +296,7 @@ public sealed partial class RecorderViewModelTests
         string? copied = null;
         var soundCheck = new Mock<ISoundCheck>(MockBehavior.Strict);
         var folders = new TestLauncher();
-        using var services = new ServiceCollection().AddMeetingRecorderPresentation(@"C:\Logs")
+        using var services = new ServiceCollection().AddLogging().AddMeetingRecorderPresentation(@"C:\Logs")
             .AddSingleton<IFolderLauncher>(folders)
             .AddSingleton(soundCheck.Object)
             .AddSingleton(new RecordingLinkClipboard(text => copied = text))

@@ -5,7 +5,9 @@ using NAudio.CoreAudioApi;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Enumerates endpoints without enabling capture or microphone monitoring.</summary>
+/// <summary>
+/// Enumerates endpoints without enabling capture or microphone monitoring.
+/// </summary>
 internal sealed class EndpointCatalog : IDeviceCatalog
 {
     /// <inheritdoc/>

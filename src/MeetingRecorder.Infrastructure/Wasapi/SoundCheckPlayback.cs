@@ -6,7 +6,9 @@ using NAudio.Wave.SampleProviders;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Routes the reference tone and captured mix to the intended Windows render endpoint.</summary>
+/// <summary>
+/// Routes the reference tone and captured mix to the intended Windows render endpoint.
+/// </summary>
 internal static class SoundCheckPlayback
 {
     internal static Task ToneAsync(EndpointId output, CancellationToken cancellationToken)

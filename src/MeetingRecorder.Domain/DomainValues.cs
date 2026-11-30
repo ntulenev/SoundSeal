@@ -7,6 +7,10 @@ internal static class DomainValues
         name is CURRENT_DIRECTORY_ENTRY or PARENT_DIRECTORY_ENTRY;
 
     /// <summary>Requires an absolute path accepted by the platform path parser.</summary>
+    /// <param name="path">The absolute path to validate.</param>
+    /// <param name="parameter">
+    /// The caller parameter name used in validation failures.
+    /// </param>
     internal static void RequireFullPath(string? path, string parameter)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path, parameter);
@@ -17,7 +21,13 @@ internal static class DomainValues
         }
     }
 
-    /// <summary>Copies a collection and rejects missing entries before exposing it.</summary>
+    /// <summary>
+    /// Copies a collection and rejects missing entries before exposing it.
+    /// </summary>
+    /// <param name="source">The items to copy into the immutable snapshot.</param>
+    /// <param name="parameter">
+    /// The caller parameter name used in validation failures.
+    /// </param>
     internal static IReadOnlyList<T> Copy<T>(IReadOnlyList<T> source, string parameter)
         where T : class
     {

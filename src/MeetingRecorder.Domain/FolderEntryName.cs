@@ -1,9 +1,14 @@
 namespace MeetingRecorder.Domain;
 
-/// <summary>A single child folder name or a drive root shown in the folder chooser.</summary>
+/// <summary>
+/// A single child folder name or a drive root shown in the folder chooser.
+/// </summary>
 public sealed record FolderEntryName
 {
-    /// <summary>Rejects traversal, paths with multiple components, and empty labels.</summary>
+    /// <summary>
+    /// Rejects traversal, paths with multiple components, and empty labels.
+    /// </summary>
+    /// <param name="value">A single child directory name or a drive root.</param>
     public FolderEntryName(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
@@ -24,6 +29,7 @@ public sealed record FolderEntryName
     public string Value { get; }
 
     /// <summary>Validates a directory entry from the filesystem.</summary>
+    /// <param name="value">A single child directory name or a drive root.</param>
     public static FolderEntryName FromString(string value) => new(value);
 
     /// <inheritdoc/>

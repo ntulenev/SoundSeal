@@ -2,21 +2,30 @@ using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.Application;
 
-/// <summary>Owns transitions, active time and exactly one finalization per recording.</summary>
+/// <summary>
+/// Owns transitions, active time and exactly one finalization per recording.
+/// </summary>
 public sealed partial class RecordingCoordinator : IRecorder, IDisposable
 {
-    /// <summary>Creates the session coordinator with its capture factory and shared clock.</summary>
-    public RecordingCoordinator(ICaptureFactory factory, IRecordingClock clock, ILogger<RecordingCoordinator>? logger = null)
+    /// <summary>
+    /// Creates the session coordinator with its capture factory and shared clock.
+    /// </summary>
+    /// <param name="factory">
+    /// Creates the capture sessions and recording destinations.
+    /// </param>
+    /// <param name="clock">The shared monotonic clock used to align capture.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    public RecordingCoordinator(ICaptureFactory factory, IRecordingClock clock, ILogger<RecordingCoordinator> logger)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(logger);
         _factory = factory;
         _clock = clock;
-        _logger = logger ?? NullLogger<RecordingCoordinator>.Instance;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -29,7 +38,13 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     public Levels Levels => _snapshot.State == RecorderState.Recording
         ? _session?.Levels ?? default : default;
 
-    /// <summary>Creates a fresh file and enters Recording after the selected devices start.</summary>
+    /// <summary>
+    /// Creates a fresh file and enters Recording after the selected devices start.
+    /// </summary>
+    /// <param name="settings">
+    /// The selected endpoints, destination, and recording options.
+    /// </param>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     public async Task StartAsync(RecordingSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -81,7 +96,10 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
         }
     }
 
-    /// <summary>Closes the current interval at the instant of the pause request.</summary>
+    /// <summary>
+    /// Closes the current interval at the instant of the pause request.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     public async Task PauseAsync(CancellationToken cancellationToken)
     {
         var boundary = _clock.Now;
@@ -112,6 +130,7 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     }
 
     /// <summary>Reopens the pinned endpoints and appends a new interval.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     public async Task ResumeAsync(CancellationToken cancellationToken)
     {
         var requested = _snapshot;
@@ -147,11 +166,16 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
         }
     }
 
-    /// <summary>Drains an open interval and awaits publication or a recovery result.</summary>
+    /// <summary>
+    /// Drains an open interval and awaits publication or a recovery result.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     public Task FinishAsync(CancellationToken cancellationToken) =>
         FinishSessionAsync(Volatile.Read(ref _generation), _clock.Now, null, cancellationToken);
 
-    /// <summary>Waits for any active recording to finalize, then releases the command gate.</summary>
+    /// <summary>
+    /// Waits for any active recording to finalize, then releases the command gate.
+    /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)

@@ -5,7 +5,9 @@ using NAudio.CoreAudioApi;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Owns a shared-mode microphone or loopback client on the capture thread.</summary>
+/// <summary>
+/// Owns a shared-mode microphone or loopback client on the capture thread.
+/// </summary>
 internal sealed class WasapiEndpoint : IInputEndpoint
 {
     private WasapiEndpoint(AudioClient client, InputFormat format, bool loopback,
@@ -68,7 +70,14 @@ internal sealed class WasapiEndpoint : IInputEndpoint
         }
     }
 
-    /// <summary>Opens the requested Windows endpoint and negotiates its shared-mode format.</summary>
+    /// <summary>
+    /// Opens the requested Windows endpoint and negotiates its shared-mode format.
+    /// </summary>
+    /// <param name="id">The Windows identifier of the selected audio endpoint.</param>
+    /// <param name="loopback">
+    /// Whether the selected endpoint is a render loopback source.
+    /// </param>
+    /// <param name="options">The capture format limits, or null for the defaults.</param>
     internal static IInputEndpoint Open(EndpointId id, bool loopback, AudioCaptureOptions options)
     {
         try

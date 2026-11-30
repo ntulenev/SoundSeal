@@ -4,6 +4,7 @@ namespace MeetingRecorder.Domain;
 public readonly ref struct Pcm16Block
 {
     /// <summary>Rejects a trailing byte that would split a sample.</summary>
+    /// <param name="bytes">The interleaved PCM16 bytes forming complete samples.</param>
     public Pcm16Block(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length % sizeof(short) != 0)

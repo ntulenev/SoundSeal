@@ -2,10 +2,13 @@ using NAudio.CoreAudioApi;
 
 namespace MeetingRecorder.Infrastructure.Wasapi;
 
-/// <summary>Adapts the capture client owned and released by the parent AudioClient.</summary>
+/// <summary>
+/// Adapts the capture client owned and released by the parent AudioClient.
+/// </summary>
 internal sealed class WasapiBuffer : IWasapiBuffer
 {
     /// <summary>Adapts the native capture client to the packet pump.</summary>
+    /// <param name="capture">The native WASAPI capture client.</param>
     internal WasapiBuffer(AudioCaptureClient capture)
     {
         ArgumentNullException.ThrowIfNull(capture);

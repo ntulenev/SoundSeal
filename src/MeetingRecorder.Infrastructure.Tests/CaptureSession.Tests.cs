@@ -43,15 +43,15 @@ public sealed class CaptureSessionTests : IDisposable
             var handles = new Queue<TestEndpoint>([mic, output, resumedMic, resumedOutput]);
             var opened = new List<string>();
             var settings = new RecordingSettings("selected mic", "alternate output", _folder.FullName);
-            using var file = FileDestination.Create(_folder.FullName, DateTime.Now);
+            using var file = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>());
             using var session = new CaptureSession(settings, clock.Object, file, (id, _) =>
             {
                 opened.Add(id.Value);
                 return handles.Dequeue();
-            });
+            }, new TestLogger<CaptureInterval>());
             var factory = new Mock<ICaptureFactory>(MockBehavior.Strict);
             factory.Setup(f => f.OpenAsync(settings, It.Is<CancellationToken>(t => t.CanBeCanceled))).ReturnsAsync(session);
-            using var recorder = new RecordingCoordinator(factory.Object, clock.Object);
+            using var recorder = new RecordingCoordinator(factory.Object, clock.Object, new TestLogger<RecordingCoordinator>());
 
             // Act
             await recorder.StartAsync(settings, cancellationToken);
@@ -167,8 +167,8 @@ public sealed class CaptureSessionTests : IDisposable
         RecordingProblem? failure = null;
         var microphonePackets = 0;
         using var resume = new ManualResetEventSlim();
-        using var actual = FileDestination.Create(_folder.FullName, DateTime.Now, format: format);
-        using var expected = FileDestination.Create(_folder.FullName, DateTime.Now, format: format);
+        using var actual = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>(), format: format);
+        using var expected = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>(), format: format);
         var reference = new IntervalMixer(0, expected, _ => { });
         var mic = MixingTests.Tone(false, 0, BURST_START, 0.01, 440);
         var output = MixingTests.Tone(true, 0, BURST_START, 0.01, 880);
@@ -178,7 +178,7 @@ public sealed class CaptureSessionTests : IDisposable
             {
                 failure = problem;
                 delivered.TrySetException(new RecordingException(problem.Message));
-            }, AudioCaptureOptions.DEFAULT_QUEUE_CAPACITY, token);
+            }, AudioCaptureOptions.DEFAULT_QUEUE_CAPACITY, new TestLogger<CaptureInterval>(), token);
         try
         {
             await interval.Started.WaitAsync(token);
@@ -254,7 +254,7 @@ public sealed class CaptureSessionTests : IDisposable
     public Task QueueOverflowShouldInterrupt() =>
         TestDeadline.Run(async cancellationToken =>
         {
-            using var file = FileDestination.Create(_folder.FullName, DateTime.Now);
+            using var file = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>());
             using var stalled = new ManualResetEventSlim();
             var fault = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             var logger = new TestLogger<CaptureInterval>();
@@ -262,7 +262,7 @@ public sealed class CaptureSessionTests : IDisposable
             using var output = new TestEndpoint();
             var interval = new CaptureInterval("mic", "out", _clock,
                 (_, loopback) => loopback ? output : mic, file,
-                _ => stalled.Wait(TimeSpan.FromSeconds(3)), message => fault.TrySetResult(message.Message), 1, cancellationToken, logger);
+                _ => stalled.Wait(TimeSpan.FromSeconds(3)), message => fault.TrySetResult(message.Message), 1, logger, cancellationToken);
             await interval.Started;
             try
             {
@@ -290,13 +290,13 @@ public sealed class CaptureSessionTests : IDisposable
     public void FileCollisionShouldChooseSuffix()
     {
         var now = DateTime.Now;
-        using var first = FileDestination.Create(_folder.FullName, now);
-        using var next = FileDestination.Create(_folder.FullName, now);
+        using var first = FileDestination.Create(_folder.FullName, now, Mock.Of<ILogger>());
+        using var next = FileDestination.Create(_folder.FullName, now, Mock.Of<ILogger>());
         var a = first.Complete(EmptyRecordingPolicy.Keep, null);
         var b = next.Complete(EmptyRecordingPolicy.Keep, null);
         a.Path.Should().NotBe(b.Path);
         b.Path!.Value.Should().EndWith("-1.wav");
-        using var third = FileDestination.Create(_folder.FullName, now);
+        using var third = FileDestination.Create(_folder.FullName, now, Mock.Of<ILogger>());
         third.Complete(EmptyRecordingPolicy.Keep, null).Path!.Value.Should().EndWith("-2.wav");
     }
 
@@ -305,7 +305,7 @@ public sealed class CaptureSessionTests : IDisposable
     [Fact(DisplayName = "Failed publication preserves the unfinished file and existing destination")]
     public void PublicationFailureShouldPreservePartial()
     {
-        using var writer = FileDestination.Create(_folder.FullName, DateTime.Now);
+        using var writer = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>());
         writer.Append(new Pcm16Block([1, 2, 3, 4]));
         var final = Path.ChangeExtension(_folder.GetFiles().Single().FullName, null);
         File.WriteAllText(final, "existing file");
@@ -327,7 +327,7 @@ public sealed class CaptureSessionTests : IDisposable
         var final = Path.Combine(_folder.FullName, "sound.wav");
         using var stream = new FailingFile(path);
         stream.Position = 44;
-        using var writer = new WaveDestination(stream, path, final);
+        using var writer = new WaveDestination(stream, path, final, Mock.Of<ILogger>());
         writer.Append(new Pcm16Block(new byte[100]));
         stream.FailNext = true;
 
@@ -374,7 +374,7 @@ public sealed class CaptureSessionTests : IDisposable
     public void ServicesShouldResolve()
     {
         var config = new ConfigurationBuilder().Build();
-        using var services = new ServiceCollection().AddMeetingRecorderApplication()
+        using var services = new ServiceCollection().AddLogging().AddMeetingRecorderApplication()
             .AddSingleton<IRecordingStore, WaveRecordingStore>()
             .AddMeetingRecorderInfrastructure(config)
             .BuildServiceProvider();
@@ -393,14 +393,14 @@ public sealed class CaptureSessionTests : IDisposable
             var partial = Path.Combine(_folder.FullName, "output.partial");
             var final = Path.Combine(_folder.FullName, "output.wav");
             using var stream = new FailingFile(partial) { Position = 44, FailAt = 684 };
-            using var file = new WaveDestination(stream, partial, final);
+            using var file = new WaveDestination(stream, partial, final, Mock.Of<ILogger>());
             using var mic = new TestEndpoint { NextPacket = MixingTests.Tone(false, 0, 0, 0.1, 880) };
             using var output = new TestEndpoint();
             long now = 0;
             var clock = new Mock<IRecordingClock>(MockBehavior.Strict);
             clock.SetupGet(c => c.Now).Returns(() => Interlocked.Read(ref now));
             using var session = new CaptureSession(new("m", "o", _folder.FullName), clock.Object,
-                file, (_, loopback) => loopback ? output : mic);
+                file, (_, loopback) => loopback ? output : mic, new TestLogger<CaptureInterval>());
             var interrupted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             session.Interrupted += (_, _) => interrupted.TrySetResult();
 
@@ -432,9 +432,9 @@ public sealed class CaptureSessionTests : IDisposable
             clock.SetupGet(c => c.Now).Returns(() => Interlocked.Read(ref now));
             using var mic = new TestEndpoint { NextPacket = MixingTests.Tone(false, 0, 0, 0.1, 440) };
             using var output = new TestEndpoint();
-            using var file = FileDestination.Create(_folder.FullName, DateTime.Now);
+            using var file = FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>());
             using var session = new CaptureSession(new("m", "o", _folder.FullName), clock.Object,
-                file, (_, loopback) => loopback ? output : mic);
+                file, (_, loopback) => loopback ? output : mic, new TestLogger<CaptureInterval>());
 
             await session.BeginIntervalAsync(cancellationToken);
             Interlocked.Exchange(ref now, TimeSpan.TicksPerSecond);
@@ -464,7 +464,7 @@ public sealed class CaptureSessionTests : IDisposable
         TestDeadline.Run(async cancellationToken =>
         {
             var config = new ConfigurationBuilder().Build();
-            using var services = new ServiceCollection().AddMeetingRecorderApplication()
+            using var services = new ServiceCollection().AddLogging().AddMeetingRecorderApplication()
                 .AddSingleton<IRecordingStore, WaveRecordingStore>()
                 .AddMeetingRecorderInfrastructure(config).BuildServiceProvider();
             var recorder = services.GetRequiredService<IRecorder>();
@@ -513,7 +513,7 @@ public sealed class CaptureSessionTests : IDisposable
     public Task UnstartedSessionShouldReleaseItsReservationAsync() =>
         TestDeadline.Run(async cancellationToken =>
         {
-            var factory = new CaptureFactory(_clock, new WaveRecordingStore(), AudioCaptureOptions.Default);
+            var factory = new CaptureFactory(_clock, new WaveRecordingStore(new TestLogger<WaveRecordingStore>()), AudioCaptureOptions.Default, new TestLogger<CaptureInterval>());
             using (var session = await factory.OpenAsync(new("m", "o", _folder.FullName), cancellationToken))
             {
                 _folder.GetFiles("*.partial").Should().ContainSingle();
@@ -558,7 +558,7 @@ public sealed class CaptureSessionTests : IDisposable
             using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
             await canceled.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                new WaveRecordingStore().CreateAsync(new("mic", "out", folder), canceled.Token));
+                new WaveRecordingStore(new TestLogger<WaveRecordingStore>()).CreateAsync(new("mic", "out", folder), canceled.Token));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 new FolderCatalog().ListAsync(folder, FolderLookup.NearestExisting, canceled.Token));
             Assert.Throws<ArgumentOutOfRangeException>(() => { _ = new FolderCatalog().ListAsync(folder, (FolderLookup)10, token); });
@@ -573,7 +573,7 @@ public sealed class CaptureSessionTests : IDisposable
         using var stream = new MemoryStream();
         var missing = Path.Combine(_folder.FullName, "lost.wav.partial");
         var final = Path.Combine(_folder.FullName, "lost.wav");
-        using var writer = new WaveDestination(stream, missing, final);
+        using var writer = new WaveDestination(stream, missing, final, Mock.Of<ILogger>());
         Assert.Throws<ArgumentOutOfRangeException>(() => writer.Complete((EmptyRecordingPolicy)100, null));
         var result = writer.Complete(EmptyRecordingPolicy.Keep, null);
         Assert.False(result.Published);
@@ -629,7 +629,7 @@ public sealed class CaptureSessionTests : IDisposable
         TestDeadline.Run(async token =>
         {
             var settings = new RecordingSettings("mic", "out", _folder.FullName, mode);
-            var store = new WaveRecordingStore();
+            var store = new WaveRecordingStore(new TestLogger<WaveRecordingStore>());
             var file = await store.CreateAsync(settings, token);
             var clock = new Mock<IRecordingClock>();
             clock.SetupGet(c => c.Now).Returns(new CaptureTimestamp(0));
@@ -639,7 +639,7 @@ public sealed class CaptureSessionTests : IDisposable
                 opened.Add(playback);
                 Assert.Equal(loopback ? "out" : "mic", id.Value);
                 return new TestEndpoint { NextPacket = MixingTests.Tone(playback, 0, 0, 0.1, 440) };
-            });
+            }, new TestLogger<CaptureInterval>());
             for (var interval = 0; interval < 2; interval++)
             {
                 await session.BeginIntervalAsync(token);
@@ -665,12 +665,12 @@ public sealed class CaptureSessionTests : IDisposable
         var opens = 0;
         var mode = RecordingMode.Dictaphone;
         var settings = new RecordingSettings("mic", null, _folder.FullName, mode, RecordingLayout.QuarterHourParts);
-        using var file = new SegmentedFileDestination(settings.Folder, mode, DateTime.Now, 8);
+        using var file = new SegmentedFileDestination(settings.Folder, mode, DateTime.Now, 8, Mock.Of<ILogger>());
         using var session = new CaptureSession(settings, clock.Object, file, (_, _) =>
         {
             Interlocked.Increment(ref opens);
             return new TestEndpoint();
-        });
+        }, new TestLogger<CaptureInterval>());
         await session.BeginIntervalAsync(token);
         await session.EndIntervalAsync(12 * RecordingFormat.TicksPerFrame, token);
         Assert.Single(_folder.GetFiles("*.wav"));
@@ -702,7 +702,7 @@ public sealed class CaptureSessionTests : IDisposable
         {
             Assert.Equal(loopback ? "headphones" : "usb-mic", id.Value);
             return loopback ? output : mic;
-        }, tone.Object, 512);
+        }, tone.Object, 512, new TestLogger<CaptureInterval>());
         var levels = new Levels();
         var progress = new Mock<IProgress<Levels>>();
         progress.Setup(p => p.Report(It.IsAny<Levels>())).Callback<Levels>(value => levels = value);
@@ -732,7 +732,7 @@ public sealed class CaptureSessionTests : IDisposable
         {
             playing.SetResult();
             return Task.Delay(Timeout.InfiniteTimeSpan, ct);
-        }, 512);
+        }, 512, new TestLogger<CaptureInterval>());
         var sample = check.CaptureAsync("mic", "out", Mock.Of<IProgress<Levels>>(), cancel.Token);
         await playing.Task.WaitAsync(token);
         await cancel.CancelAsync();
@@ -757,8 +757,8 @@ public sealed class CaptureSessionTests : IDisposable
         Justification = "CaptureSession owns and disposes the destination returned here.")]
     private CaptureSession Create(TestEndpoint mic, TestEndpoint output) =>
         new(new("mic", "out", _folder.FullName), _clock,
-            FileDestination.Create(_folder.FullName, DateTime.Now),
-            (_, loopback) => loopback ? output : mic);
+            FileDestination.Create(_folder.FullName, DateTime.Now, Mock.Of<ILogger>()),
+            (_, loopback) => loopback ? output : mic, new TestLogger<CaptureInterval>());
 
     private sealed class TestEndpoint : IInputEndpoint
     {
@@ -808,22 +808,6 @@ public sealed class CaptureSessionTests : IDisposable
                 resume.Wait(token);
             }
             file.Append(block);
-        }
-    }
-
-    private sealed class TestLogger<T> : ILogger<T>
-    {
-        internal List<(LogLevel Level, Exception? Error, Dictionary<string, object?> Fields)> Entries { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            var fields = Assert.IsType<IEnumerable<KeyValuePair<string, object?>>>(state, exactMatch: false);
-            Entries.Add((logLevel, exception, fields.ToDictionary()));
         }
     }
 

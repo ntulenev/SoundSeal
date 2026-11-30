@@ -23,7 +23,7 @@ public sealed class RecordingSessionTests : IDisposable
             Task.FromResult(new RecordingResult(Path.Combine(Path.GetTempPath(), "meeting.wav"), _frames, null, true)));
         _session.SetupGet(s => s.Problem).Returns((RecordingProblem?)null);
         _session.Setup(s => s.Dispose());
-        _recorder = new(_factory.Object, _clock.Object);
+        _recorder = new(_factory.Object, _clock.Object, new TestLogger<RecordingCoordinator>());
     }
 
     /// <summary>Pauses freeze elapsed time and finish while paused closes once.</summary>

@@ -5,29 +5,48 @@ using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Owns the capture thread, bounded handoff and mixing worker for a single
-/// interval. Starting another interval always allocates new queues and filter state.</summary>
+/// <summary>
+/// Owns the capture thread, bounded handoff and mixing worker for a single interval.
+/// Starting another interval always allocates new queues and filter state.
+/// </summary>
 internal sealed partial class CaptureInterval
 {
-    /// <summary>Starts the native capture thread and asynchronous mixer for a single interval.</summary>
+    /// <summary>
+    /// Starts the native capture thread and asynchronous mixer for a single interval.
+    /// </summary>
+    /// <param name="microphone">The selected microphone, or null if omitted.</param>
+    /// <param name="outputId">The selected loopback endpoint, or null if omitted.</param>
+    /// <param name="clock">The shared monotonic clock used to align capture.</param>
+    /// <param name="open">
+    /// Opens the selected native endpoint in capture or loopback mode.
+    /// </param>
+    /// <param name="file">The sink that receives mixed PCM frames.</param>
+    /// <param name="meter">Receives live peaks for both input streams.</param>
+    /// <param name="interrupt">Receives the recording problem if capture fails.</param>
+    /// <param name="capacity">The maximum number of queued capture batches.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
+    /// <param name="continueWithoutMicrophone">
+    /// Whether computer audio may continue while the microphone recovers.
+    /// </param>
     internal CaptureInterval(EndpointId? microphone, EndpointId? outputId, IRecordingClock clock,
         Func<EndpointId, bool, IInputEndpoint> open, IPcmSink file,
-        Action<Levels> meter, Action<RecordingProblem> interrupt, int capacity, CancellationToken cancellationToken,
-        ILogger<CaptureInterval>? logger = null, bool continueWithoutMicrophone = false)
+        Action<Levels> meter, Action<RecordingProblem> interrupt, int capacity,
+        ILogger<CaptureInterval> logger, CancellationToken cancellationToken, bool continueWithoutMicrophone = false)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(meter);
         ArgumentNullException.ThrowIfNull(interrupt);
+        ArgumentNullException.ThrowIfNull(logger);
         _clock = clock;
         _capacity = capacity;
         _continueWithoutMicrophone = continueWithoutMicrophone;
-        _logger = logger ?? NullLogger<CaptureInterval>.Instance;
+        _logger = logger;
         _lastMixedBatch = _created;
         _interrupt = interrupt;
         _queue = Channel.CreateBounded<List<Message>>(new BoundedChannelOptions(capacity)
@@ -45,10 +64,17 @@ internal sealed partial class CaptureInterval
         thread.Start();
     }
 
-    /// <summary>Completes with the shared timestamp after the selected native clients have started.</summary>
+    /// <summary>
+    /// Completes with the shared timestamp after the selected native clients have
+    /// started.
+    /// </summary>
     internal Task<CaptureTimestamp> Started => _ready.Task;
 
-    /// <summary>Commits the exclusive cutoff and waits for both workers to drain.</summary>
+    /// <summary>
+    /// Commits the exclusive cutoff and waits for both workers to drain.
+    /// </summary>
+    /// <param name="boundary">The exclusive shared-clock cutoff.</param>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal async Task StopAsync(CaptureTimestamp boundary, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -236,7 +262,15 @@ internal sealed partial class CaptureInterval
         }
     }
 
-    /// <summary>Carries a captured packet or a clock watermark up to which the mixer can drain.</summary>
+    /// <summary>
+    /// Carries a captured packet or a clock watermark up to which the mixer can drain.
+    /// </summary>
+    /// <param name="Packet">
+    /// The captured packet, or null for a clock-watermark message.
+    /// </param>
+    /// <param name="Watermark">
+    /// The shared-clock position when the message carries no packet.
+    /// </param>
     private readonly record struct Message(AudioPacket? Packet, long Watermark);
 
     [LoggerMessage(1, LogLevel.Error, "Audio capture failed after {IntervalElapsed}. Time since the last mixed batch={MixerDelay}, queued batches={QueuedBatches}/{QueueCapacity}, pending messages={PendingMessages}, pending bytes={PendingBytes}, microphone packets={MicrophonePackets}, output packets={OutputPackets}.")]

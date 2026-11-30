@@ -4,19 +4,23 @@ using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.ViewModels;
 
-/// <summary>Owns the folder chooser state and ignores superseded directory reads.</summary>
+/// <summary>
+/// Owns the folder chooser state and ignores superseded directory reads.
+/// </summary>
 internal sealed partial class FolderBrowserViewModel : ObservableObject
 {
     /// <summary>Uses the supplied catalog to browse folders and drives.</summary>
-    public FolderBrowserViewModel(IFolderCatalog catalog, ILogger<FolderBrowserViewModel>? logger = null)
+    /// <param name="catalog">The service that lists drives and directories.</param>
+    /// <param name="logger">The logger for failed directory lookups.</param>
+    public FolderBrowserViewModel(IFolderCatalog catalog, ILogger<FolderBrowserViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(logger);
         _catalog = catalog;
-        _logger = logger ?? NullLogger<FolderBrowserViewModel>.Instance;
+        _logger = logger;
     }
 
     /// <summary>Editable folder path currently shown in the chooser.</summary>
@@ -44,7 +48,11 @@ internal sealed partial class FolderBrowserViewModel : ObservableObject
         set => SetProperty(ref field, value);
     }
 
-    /// <summary>Opens the chooser at the closest existing ancestor of the requested path.</summary>
+    /// <summary>
+    /// Opens the chooser at the closest existing ancestor of the requested path.
+    /// </summary>
+    /// <param name="folder">The requested path from which to start navigation.</param>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task OpenAsync(string folder, CancellationToken cancellationToken)
     {
         _directory = null;
@@ -58,17 +66,21 @@ internal sealed partial class FolderBrowserViewModel : ObservableObject
     internal void CancelNavigation() => _navigation++;
 
     /// <summary>Lists the folder entered in the path field.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task GoAsync(CancellationToken cancellationToken) => NavigateAsync(PathText, FolderLookup.Exact, cancellationToken);
 
     /// <summary>Navigates to the parent directory or the drive list.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task UpAsync(CancellationToken cancellationToken) =>
         NavigateAsync(_directory is null ? null : Path.GetDirectoryName(_directory), FolderLookup.Exact, cancellationToken);
 
     /// <summary>Opens the selected child directory.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task EnterAsync(CancellationToken cancellationToken) =>
         SelectedPath() is { } path ? NavigateAsync(path, FolderLookup.Exact, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Returns an absolute folder path or shows validation feedback.</summary>
+    /// <returns>The selected absolute path, or null if validation fails.</returns>
     internal string? Choose()
     {
         var path = PathText == (_directory ?? string.Empty)
@@ -86,6 +98,10 @@ internal sealed partial class FolderBrowserViewModel : ObservableObject
     private string? SelectedPath() => SelectedName is null ? null
         : Path.Combine(_directory ?? string.Empty, SelectedName);
 
+    /// <summary>Updates the listing for the current navigation request.</summary>
+    /// <param name="path">The folder path, or null to list available drives.</param>
+    /// <param name="lookup">How to handle a path that does not exist.</param>
+    /// <param name="cancellationToken">Cancels the directory read.</param>
     private async Task NavigateAsync(string? path, FolderLookup lookup, CancellationToken cancellationToken)
     {
         var request = ++_navigation;

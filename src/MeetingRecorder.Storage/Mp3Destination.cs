@@ -14,7 +14,11 @@ namespace MeetingRecorder.Storage;
 [SupportedOSPlatform("windows")]
 internal sealed class Mp3Destination : FileDestination
 {
-    internal Mp3Destination(RecordingFile temporary, RecordingFile final, ILogger? logger = null)
+    /// <summary>Creates a writer for the reserved MP3 destination.</summary>
+    /// <param name="temporary">The path to the unfinished recording.</param>
+    /// <param name="final">The path to publish when writing completes.</param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    internal Mp3Destination(RecordingFile temporary, RecordingFile final, ILogger logger)
         : base(temporary, final, logger)
     {
         _path = temporary.Value;

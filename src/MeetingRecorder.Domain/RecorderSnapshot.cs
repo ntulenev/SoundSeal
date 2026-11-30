@@ -3,10 +3,14 @@ namespace MeetingRecorder.Domain;
 /// <summary>Snapshot of the recorder timeline and file outcome.</summary>
 public sealed record RecorderSnapshot
 {
-    /// <summary>Creates a validated snapshot of the recorder timeline and file outcome.</summary>
+    /// <summary>
+    /// Creates a validated snapshot of the recorder timeline and file outcome.
+    /// </summary>
     /// <param name="state">Current recorder state.</param>
     /// <param name="activeTime">Accumulated ticks in completed intervals.</param>
-    /// <param name="started">Start of the active interval, present only while recording.</param>
+    /// <param name="started">
+    /// Start of the active interval, present only while recording.
+    /// </param>
     /// <param name="result">Final file outcome, present only after completion.</param>
     public RecorderSnapshot(RecorderState state,
         RecordingDuration? activeTime = null,
@@ -61,7 +65,10 @@ public sealed record RecorderSnapshot
     /// <summary>Final file outcome, present only after completion.</summary>
     public RecordingResult? Result { get; }
 
-    /// <summary>Includes the current interval and clamps stale clock samples to its start.</summary>
+    /// <summary>
+    /// Includes the current interval and clamps stale clock samples to its start.
+    /// </summary>
+    /// <param name="now">The current time on the shared capture clock.</param>
     public RecordingDuration Elapsed(CaptureTimestamp now)
     {
         var current = Started is { } start ? Math.Max(0, now.Ticks - start.Ticks) : 0;

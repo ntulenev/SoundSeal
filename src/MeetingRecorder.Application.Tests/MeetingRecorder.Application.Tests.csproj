@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\TestSupport\TestDeadline.cs" Link="TestDeadline.cs" />
+    <Compile Include="..\TestSupport\TestLogger.cs" Link="TestLogger.cs" />
   </ItemGroup>
 </Project>

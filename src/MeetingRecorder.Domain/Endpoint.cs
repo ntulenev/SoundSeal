@@ -6,7 +6,9 @@ public sealed record Endpoint
     /// <summary>Describes a Windows endpoint and its default selection status.</summary>
     /// <param name="id">Stable Windows device ID.</param>
     /// <param name="name">Display name supplied by the driver.</param>
-    /// <param name="isDefault">Whether Windows selected this endpoint as the default.</param>
+    /// <param name="isDefault">
+    /// Whether Windows selected this endpoint as the default.
+    /// </param>
     public Endpoint(EndpointId id, EndpointName name, bool isDefault)
     {
         ArgumentNullException.ThrowIfNull(id);

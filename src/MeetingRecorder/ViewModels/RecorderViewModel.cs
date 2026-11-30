@@ -6,28 +6,43 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.Platform;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MeetingRecorder.ViewModels;
 
-/// <summary>Binds the window to the coordinator. Mutations run on the UI dispatcher.</summary>
+/// <summary>
+/// Binds the window to the coordinator. Mutations run on the UI dispatcher.
+/// </summary>
 internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 {
-    /// <summary>Connects the recorder, device catalog, dispatcher timer, shell and clipboard to the window.</summary>
+    /// <summary>
+    /// Connects the recorder, device catalog, dispatcher timer, shell and clipboard to
+    /// the window.
+    /// </summary>
+    /// <param name="recorder">The coordinator for recording and capture state.</param>
+    /// <param name="devices">
+    /// The service that enumerates available audio endpoints.
+    /// </param>
+    /// <param name="timer">The dispatcher timer that refreshes the display.</param>
+    /// <param name="folders">The service that opens folders in the shell.</param>
+    /// <param name="clipboard">
+    /// The writer for copying recording links to the clipboard.
+    /// </param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
     public RecorderViewModel(IRecorder recorder, IDeviceCatalog devices, IUiTimer timer,
-        IFolderLauncher folders, RecordingLinkClipboard clipboard, ILogger<RecorderViewModel>? logger = null)
+        IFolderLauncher folders, RecordingLinkClipboard clipboard, ILogger<RecorderViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(recorder);
         ArgumentNullException.ThrowIfNull(devices);
         ArgumentNullException.ThrowIfNull(timer);
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(clipboard);
+        ArgumentNullException.ThrowIfNull(logger);
         _recorder = recorder;
         _devices = devices;
         _timer = timer;
         _folders = folders;
         _clipboard = clipboard;
-        _logger = logger ?? NullLogger<RecorderViewModel>.Instance;
+        _logger = logger;
         _display = ReadDisplay();
         _timer.Tick += OnTick;
     }
@@ -63,7 +78,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     } = RecordingFileFormat.Mp3;
 
-    /// <summary>Whether to publish each fifteen minutes of active audio as a separate file.</summary>
+    /// <summary>
+    /// Whether to publish each fifteen minutes of active audio as a separate file.
+    /// </summary>
     public bool SplitRecording {
         get;
         set
@@ -128,7 +145,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>Latest display values for this window.</summary>
     public RecorderDisplay Display => _display;
 
-    /// <summary>Feedback from opening the recording folder, copying a link or dragging a recording.</summary>
+    /// <summary>
+    /// Feedback from opening the recording folder, copying a link or dragging a
+    /// recording.
+    /// </summary>
     public string FileActionStatus {
         get;
         private set => SetProperty(ref field, value);
@@ -140,7 +160,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>Whether the selected audio sources are ready for a sound check.</summary>
     public bool CanCheckSound => CanEdit && (!UsesMicrophone || Microphone is not null) && (!UsesOutput || Output is not null);
 
-    /// <summary>Whether the selected mode has its required sources and a valid destination folder.</summary>
+    /// <summary>
+    /// Whether the selected mode has its required sources and a valid destination folder.
+    /// </summary>
     public bool CanStart => CanCheckSound && RecordingFolder.TryParse(Folder, out _);
 
     private bool IsRefreshing { get; set; }
@@ -155,13 +177,17 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Starts display updates and loads the available audio devices.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal async Task InitializeAsync(CancellationToken cancellationToken)
     {
         _timer.StartTicks();
         await RefreshDevicesAsync(cancellationToken);
     }
 
-    /// <summary>Refreshes both endpoint lists while preserving available selections.</summary>
+    /// <summary>
+    /// Refreshes both endpoint lists while preserving available selections.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal async Task RefreshDevicesAsync(CancellationToken cancellationToken)
     {
         if (!CanEdit)
@@ -193,7 +219,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Starts recording with the currently selected endpoints and folder.</summary>
+    /// <summary>
+    /// Starts recording with the currently selected endpoints and folder.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task StartAsync(CancellationToken cancellationToken)
     {
         if (!CanStart)
@@ -208,13 +237,19 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Pauses or resumes the active session.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task TogglePauseAsync(CancellationToken cancellationToken) => ShowTransitionAsync(Display.CanResume
         ? _recorder.ResumeAsync(cancellationToken) : _recorder.PauseAsync(cancellationToken), cancellationToken);
 
-    /// <summary>Waits for publication and refreshes the saved recording details.</summary>
+    /// <summary>
+    /// Waits for publication and refreshes the saved recording details.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task FinishAsync(CancellationToken cancellationToken) => ShowTransitionAsync(_recorder.FinishAsync(cancellationToken), cancellationToken);
 
-    /// <summary>Copies a link to the published recording and updates the clipboard status.</summary>
+    /// <summary>
+    /// Copies a link to the published recording and updates the clipboard status.
+    /// </summary>
     internal void CopyRecordingLink()
     {
         if (Display is not { CanCopyLink: true, File: { } file })
@@ -226,6 +261,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Copies a specific published part selected in the result list.</summary>
+    /// <param name="file">The published recording file.</param>
     internal void CopyRecordingLink(RecordingFile file)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -246,7 +282,11 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Creates a copy-only shell file list from the current published files, in recording order.</summary>
+    /// <summary>
+    /// Creates a copy-only shell file list from the current published files, in recording
+    /// order.
+    /// </summary>
+    /// <param name="part">The published file selected as the drag source.</param>
     internal DataObject? CreateDragData(RecordingFile? part)
     {
         var files = Display.Files;
@@ -278,7 +318,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         return new DataObject(DataFormats.FileDrop, paths);
     }
 
-    /// <summary>Opens the result folder when available, or the selected destination before publication.</summary>
+    /// <summary>
+    /// Opens the result folder when available, or the selected destination before
+    /// publication.
+    /// </summary>
     internal void OpenFolder()
     {
         try
@@ -306,7 +349,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Opens the directory used by the file logger, creating it on first use.</summary>
+    /// <summary>
+    /// Opens the directory used by the file logger, creating it on first use.
+    /// </summary>
+    /// <param name="folder">The absolute destination folder.</param>
     internal void OpenLogFolder(RecordingFolder folder)
     {
         try

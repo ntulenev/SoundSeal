@@ -5,19 +5,34 @@ using Microsoft.Extensions.Logging;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
-/// <summary>Owns the recording destination across pauses and resets the independent peak holds.</summary>
+/// <summary>
+/// Owns the recording destination across pauses and resets the independent peak holds.
+/// </summary>
 internal sealed class CaptureSession : ICaptureSession
 {
-    /// <summary>Pins the device selection and destination across pause and resume.</summary>
+    /// <summary>
+    /// Pins the device selection and destination across pause and resume.
+    /// </summary>
+    /// <param name="settings">
+    /// The selected endpoints, destination, and recording options.
+    /// </param>
+    /// <param name="clock">The shared monotonic clock used to align capture.</param>
+    /// <param name="file">The destination kept open across recording intervals.</param>
+    /// <param name="open">
+    /// Opens the selected native endpoint in capture or loopback mode.
+    /// </param>
+    /// <param name="logger">The logger for failures reported by this component.</param>
+    /// <param name="capacity">The maximum number of queued capture batches.</param>
     internal CaptureSession(RecordingSettings settings, IRecordingClock clock,
         IRecordingDestination file, Func<EndpointId, bool, IInputEndpoint> open,
-        int capacity = AudioCaptureOptions.DEFAULT_QUEUE_CAPACITY, ILogger<CaptureInterval>? logger = null)
+        ILogger<CaptureInterval> logger, int capacity = AudioCaptureOptions.DEFAULT_QUEUE_CAPACITY)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentNullException.ThrowIfNull(logger);
         _capacity = capacity;
         _logger = logger;
         _settings = settings;
@@ -56,7 +71,7 @@ internal sealed class CaptureSession : ICaptureSession
         }
 
         _interval = new CaptureInterval(_settings.MicrophoneId, _settings.OutputId, _clock, _open, _file, Update, Fail,
-            _capacity, _lifetime.Token, _logger, continueWithoutMicrophone: _settings.Mode == RecordingMode.Meeting);
+            _capacity, _logger, _lifetime.Token, continueWithoutMicrophone: _settings.Mode == RecordingMode.Meeting);
         return _interval.Started.WaitAsync(cancellationToken);
     }
 
@@ -154,7 +169,7 @@ internal sealed class CaptureSession : ICaptureSession
     private readonly IRecordingDestination _file;
     private readonly Func<EndpointId, bool, IInputEndpoint> _open;
     private readonly int _capacity;
-    private readonly ILogger<CaptureInterval>? _logger;
+    private readonly ILogger<CaptureInterval> _logger;
     private readonly Lock _levelsLock = new();
     private float _micPeak, _outputPeak;
     private long _micUntil, _outputUntil;

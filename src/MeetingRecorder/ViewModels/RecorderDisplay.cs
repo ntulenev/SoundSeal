@@ -4,7 +4,18 @@ using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.ViewModels;
 
-/// <summary>English feedback and action availability derived from one recorder snapshot.</summary>
+/// <summary>
+/// English feedback and action availability derived from one recorder snapshot.
+/// </summary>
+/// <param name="State">The current recorder state.</param>
+/// <param name="Elapsed">The formatted active recording time.</param>
+/// <param name="Peaks">The current microphone and computer-audio levels.</param>
+/// <param name="File">
+/// The current published or recoverable recording file, if available.
+/// </param>
+/// <param name="Detail">The notice displayed beside the recorder state.</param>
+/// <param name="CanCopyLink">Whether the current file can be copied as a link.</param>
+/// <param name="Files">The published files in recording order.</param>
 internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Levels Peaks,
     RecordingFile? File, string Detail, bool CanCopyLink, IReadOnlyList<RecordingFile> Files)
 {
@@ -66,7 +77,15 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     /// <summary>Logarithmically scaled playback meter position.</summary>
     public double ComputerLevel => Meter(Peaks.Computer.Value);
 
-    /// <summary>Builds one display update from the current timeline, meters and any user notice.</summary>
+    /// <summary>
+    /// Builds one display update from the current timeline, meters and any user notice.
+    /// </summary>
+    /// <param name="snapshot">
+    /// The coordinator state captured for this display update.
+    /// </param>
+    /// <param name="elapsed">The elapsed active recording time.</param>
+    /// <param name="peaks">The latest microphone and computer-audio peak levels.</param>
+    /// <param name="notice">An explicit notice to show in the display.</param>
     internal static RecorderDisplay From(RecorderSnapshot snapshot, RecordingDuration elapsed,
         Levels peaks, string notice)
     {

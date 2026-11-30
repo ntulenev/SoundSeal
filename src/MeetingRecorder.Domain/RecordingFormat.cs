@@ -16,7 +16,9 @@ public static class RecordingFormat
     public static long TicksPerFrame => TimeSpan.TicksPerSecond / SampleRate;
 
     /// <summary>Converts complete mono frames to their exact playing time.</summary>
-    /// <param name="frames">Number of complete 16 kHz PCM frames in the data chunk.</param>
+    /// <param name="frames">
+    /// Number of complete 16 kHz PCM frames in the data chunk.
+    /// </param>
     /// <returns>The playing time of the captured samples.</returns>
     public static RecordingDuration Duration(FrameCount frames) => TimeSpan.FromTicks(checked(frames.Value * TicksPerFrame));
 
