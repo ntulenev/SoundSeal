@@ -263,6 +263,7 @@ internal sealed partial class CaptureInterval
         }
     }
 
+    /// <summary>Carries a captured packet or a clock watermark up to which the mixer can drain.</summary>
     private readonly record struct Message(AudioPacket? Packet, long Watermark);
 
     [LoggerMessage(1, LogLevel.Error, "Audio capture failed after {IntervalElapsed}. Time since the last mixed batch={MixerDelay}, queued batches={QueuedBatches}/{QueueCapacity}, pending messages={PendingMessages}, pending bytes={PendingBytes}, microphone packets={MicrophonePackets}, output packets={OutputPackets}.")]

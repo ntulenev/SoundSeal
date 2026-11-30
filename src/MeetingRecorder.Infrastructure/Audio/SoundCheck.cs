@@ -30,6 +30,7 @@ internal sealed class SoundCheck : ISoundCheck
         _logger = logger;
     }
 
+    /// <inheritdoc/>
     public async Task<byte[]> CaptureAsync(EndpointId? microphone, EndpointId? output, IProgress<Levels> peaks,
         CancellationToken cancellationToken)
     {
@@ -79,15 +80,18 @@ internal sealed class SoundCheck : ISoundCheck
         return sample.Bytes;
     }
 
+    /// <inheritdoc/>
     public Task PlayAsync(EndpointId? output, byte[] sample, CancellationToken cancellationToken) =>
         SoundCheckPlayback.SampleAsync(output, sample, cancellationToken);
 
+    /// <summary>Collects the first five seconds of mixed audio for sound-check playback.</summary>
     private sealed class SampleBuffer : IPcmSink
     {
         private int _length;
         internal byte[] Bytes { get; } = new byte[5 * RecordingFormat.SampleRate * sizeof(short)];
         internal TaskCompletionSource Filled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <inheritdoc/>
         public void Append(Pcm16Block block)
         {
             var count = Math.Min(block.Bytes.Length, Bytes.Length - _length);

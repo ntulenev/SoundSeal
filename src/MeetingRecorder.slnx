@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/build/">
+    <Project Path="../build/SoundSeal.Analyzers/SoundSeal.Analyzers.csproj" />
+  </Folder>
   <Project Path="MeetingRecorder.Abstractions/MeetingRecorder.Abstractions.csproj" />
   <Project Path="MeetingRecorder.Storage/MeetingRecorder.Storage.csproj" />
   <Project Path="MeetingRecorder.Domain/MeetingRecorder.Domain.csproj" />
