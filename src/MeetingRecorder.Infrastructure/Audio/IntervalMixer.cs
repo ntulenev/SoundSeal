@@ -31,14 +31,14 @@ internal sealed class IntervalMixer
         _output = new(start.Ticks);
     }
 
-    internal long WrittenFrames => _written;
+    internal long WrittenFrames { get; private set; }
 
     /// <summary>Routes a device packet to its corresponding source timeline.</summary>
     /// <param name="packet">The native audio packet to align and resample.</param>
     internal void Add(AudioPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        (packet.Loopback ? _output : _mic).Add(packet, _written);
+        (packet.Loopback ? _output : _mic).Add(packet, WrittenFrames);
     }
 
     /// <summary>
@@ -48,20 +48,20 @@ internal sealed class IntervalMixer
     internal void Drain(long boundary)
     {
         var frames = new ActiveInterval(_start, Math.Max(_start, boundary)).Frames.Value;
-        while (_written < frames)
+        while (WrittenFrames < frames)
         {
-            var count = (int)Math.Min(BLOCK, frames - _written);
-            var end = _written + count;
+            var count = (int)Math.Min(BLOCK, frames - WrittenFrames);
+            var end = WrittenFrames + count;
             if (!_mic.HasSamplesBefore(end) && !_output.HasSamplesBefore(end))
             {
                 _file.Append(new Pcm16Block(_silence.AsSpan(0, count * sizeof(short))));
                 _meter(new(0, 0, _mic.IsRecoveringAt(end)));
-                _written = end;
+                WrittenFrames = end;
                 continue;
             }
 
-            _mic.Read(_written, _micBuffer.AsSpan(0, count));
-            _output.Read(_written, _outputBuffer.AsSpan(0, count));
+            _mic.Read(WrittenFrames, _micBuffer.AsSpan(0, count));
+            _output.Read(WrittenFrames, _outputBuffer.AsSpan(0, count));
             var micPeak = 0f;
             var outPeak = 0f;
             for (var i = 0; i < count; i++)
@@ -77,7 +77,7 @@ internal sealed class IntervalMixer
 
             _file.Append(new Pcm16Block(_pcm.AsSpan(0, count * sizeof(short))));
             _meter(new(micPeak, outPeak, _mic.IsRecoveringAt(end)));
-            _written += count;
+            WrittenFrames += count;
         }
     }
 
@@ -92,5 +92,4 @@ internal sealed class IntervalMixer
     private readonly SourceTrack _mic;
     private readonly SourceTrack _output;
     private readonly long _start;
-    private long _written;
 }

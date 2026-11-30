@@ -7,9 +7,9 @@ using MeetingRecorder.TestSupport;
 
 using Microsoft.Extensions.Logging;
 
-using NAudio.Wave;
-
 using Moq;
+
+using NAudio.Wave;
 
 namespace MeetingRecorder.Infrastructure.Tests;
 
