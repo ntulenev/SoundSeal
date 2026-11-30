@@ -14,8 +14,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 [Trait("Category", "Unit")]
 public sealed class WasapiPacketPumpTests
 {
-    private static readonly InputFormat FORMAT = new(48000, 1, 16, false, 0);
-
     /// <summary>WASAPI packets preserve source, independent storage and timing flags.</summary>
     [Theory(DisplayName = "WASAPI packets preserve source, independent storage and timing flags")]
     [InlineData(false, false)]
@@ -94,11 +92,6 @@ public sealed class WasapiPacketPumpTests
 
     private sealed class NativeBuffer : IWasapiBuffer, IDisposable
     {
-        private readonly int _frames;
-        private readonly AudioClientBufferFlags _flags;
-        private readonly nint _pointer;
-        private bool _available = true;
-
         internal NativeBuffer(int frames, AudioClientBufferFlags flags, byte[] data)
         {
             _frames = frames;
@@ -111,6 +104,7 @@ public sealed class WasapiPacketPumpTests
         }
 
         internal int? Released { get; private set; }
+
         public int GetNextPacketSize() => _available ? 1 : 0;
 
         public nint Acquire(out int frames, out AudioClientBufferFlags flags,
@@ -135,5 +129,12 @@ public sealed class WasapiPacketPumpTests
         }
 
         public void Dispose() => Marshal.FreeHGlobal(_pointer);
+
+        private readonly int _frames;
+        private readonly AudioClientBufferFlags _flags;
+        private readonly nint _pointer;
+        private bool _available = true;
     }
+
+    private static readonly InputFormat FORMAT = new(48000, 1, 16, false, 0);
 }

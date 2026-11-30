@@ -9,7 +9,7 @@ public sealed record FolderEntryName
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         var root = Path.GetPathRoot(value);
         IsRoot = Path.IsPathFullyQualified(value) && root == value;
-        if (!IsRoot && (value is "." or ".." || value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+        if (!IsRoot && (DomainValues.IsRelativeDirectoryEntry(value) || value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
         {
             throw new ArgumentException("A folder entry must be a drive root or a single folder name.", nameof(value));
         }

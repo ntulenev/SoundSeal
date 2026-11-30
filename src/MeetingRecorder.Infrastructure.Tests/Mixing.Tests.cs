@@ -12,13 +12,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 /// <summary>Tests timeline alignment and two-source mixing.</summary>
 public sealed class MixingTests : IDisposable
 {
-    private const long SECOND = TimeSpan.TicksPerSecond;
-
-    private static readonly InputFormat MIC = new(44100, 1, 16, false, 0);
-    private static readonly InputFormat PLAYBACK = new(48000, 2, 32, true, 3);
-
-    private DirectoryInfo? _folder;
-
     private DirectoryInfo Folder => _folder ??= Directory.CreateTempSubdirectory();
 
     /// <summary>An empty partial block following a tone contains only digital silence.</summary>
@@ -406,4 +399,11 @@ public sealed class MixingTests : IDisposable
     {
         public void Append(Pcm16Block block) => Write(block.Bytes);
     }
+
+    private const long SECOND = TimeSpan.TicksPerSecond;
+
+    private static readonly InputFormat MIC = new(44100, 1, 16, false, 0);
+    private static readonly InputFormat PLAYBACK = new(48000, 2, 32, true, 3);
+
+    private DirectoryInfo? _folder;
 }

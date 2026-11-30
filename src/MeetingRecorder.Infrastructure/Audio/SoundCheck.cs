@@ -9,12 +9,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Runs the normal capture pipeline against a bounded in-memory destination.</summary>
 internal sealed class SoundCheck : ISoundCheck
 {
-    private readonly IRecordingClock _clock;
-    private readonly Func<EndpointId, bool, IInputEndpoint> _open;
-    private readonly Func<EndpointId, CancellationToken, Task> _tone;
-    private readonly int _capacity;
-    private readonly ILogger<CaptureInterval>? _logger;
-
     public SoundCheck(IRecordingClock clock, AudioCaptureOptions options, ILogger<CaptureInterval>? logger = null)
         : this(clock, (id, loopback) => WasapiEndpoint.Open(id, loopback, options), SoundCheckPlayback.ToneAsync,
             options.QueueCapacity, logger)
@@ -87,10 +81,6 @@ internal sealed class SoundCheck : ISoundCheck
     /// <summary>Collects the first five seconds of mixed audio for sound-check playback.</summary>
     private sealed class SampleBuffer : IPcmSink
     {
-        private int _length;
-        internal byte[] Bytes { get; } = new byte[5 * RecordingFormat.SampleRate * sizeof(short)];
-        internal TaskCompletionSource Filled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
         /// <inheritdoc/>
         public void Append(Pcm16Block block)
         {
@@ -102,5 +92,18 @@ internal sealed class SoundCheck : ISoundCheck
                 _ = Filled.TrySetResult();
             }
         }
+
+        internal byte[] Bytes { get; } = new byte[SAMPLE_DURATION_SECONDS * RecordingFormat.SampleRate * sizeof(short)];
+
+        internal TaskCompletionSource Filled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private const int SAMPLE_DURATION_SECONDS = 5;
+        private int _length;
     }
+
+    private readonly IRecordingClock _clock;
+    private readonly Func<EndpointId, bool, IInputEndpoint> _open;
+    private readonly Func<EndpointId, CancellationToken, Task> _tone;
+    private readonly int _capacity;
+    private readonly ILogger<CaptureInterval>? _logger;
 }

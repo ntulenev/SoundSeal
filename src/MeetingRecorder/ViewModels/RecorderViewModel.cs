@@ -13,15 +13,6 @@ namespace MeetingRecorder.ViewModels;
 /// <summary>Binds the window to the coordinator. Mutations run on the UI dispatcher.</summary>
 internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 {
-    private readonly IRecorder _recorder;
-    private readonly IDeviceCatalog _devices;
-    private readonly IUiTimer _timer;
-    private readonly IFolderLauncher _folders;
-    private readonly RecordingLinkClipboard _clipboard;
-    private readonly ILogger<RecorderViewModel> _logger;
-    private string _notice = string.Empty;
-    private RecorderDisplay _display;
-
     /// <summary>Connects the recorder, device catalog, dispatcher timer, shell and clipboard to the window.</summary>
     public RecorderViewModel(IRecorder recorder, IDeviceCatalog devices, IUiTimer timer,
         IFolderLauncher folders, RecordingLinkClipboard clipboard, ILogger<RecorderViewModel>? logger = null)
@@ -398,4 +389,13 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanCheckSound));
         OnPropertyChanged(nameof(CanStart));
     }
+
+    private readonly IRecorder _recorder;
+    private readonly IDeviceCatalog _devices;
+    private readonly IUiTimer _timer;
+    private readonly IFolderLauncher _folders;
+    private readonly RecordingLinkClipboard _clipboard;
+    private readonly ILogger<RecorderViewModel> _logger;
+    private string _notice = string.Empty;
+    private RecorderDisplay _display;
 }

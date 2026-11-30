@@ -18,8 +18,6 @@ namespace MeetingRecorder.Tests;
 /// <summary>Checks the recorder's real error journal without opening an audio device.</summary>
 public sealed partial class ErrorLoggingTests : IDisposable
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
-
     /// <summary>Only errors reach the file, with the recording settings and original filesystem exception.</summary>
     [Fact]
     [Trait("Category", "Integration")]
@@ -71,4 +69,6 @@ public sealed partial class ErrorLoggingTests : IDisposable
 
     [LoggerMessage(EventId = 1, Message = "Filter probe.")]
     private static partial void LogProbe(ILogger logger, LogLevel level);
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
 }

@@ -20,10 +20,15 @@ internal static class ErrorLogging
         _ = builder.Services.AddSerilog((_, configuration) => configuration
             .MinimumLevel.Error()
             .Enrich.FromLogContext()
-            .Enrich.WithProperty("ApplicationVersion", typeof(App).Assembly.GetName().Version?.ToString(3))
+            .Enrich.WithProperty("ApplicationVersion", typeof(App).Assembly.GetName().Version?.ToString(VERSION_COMPONENT_COUNT))
             .Enrich.WithProperty("ProcessId", Environment.ProcessId)
-            .WriteTo.File(new JsonFormatter(renderMessage: true), Path.Combine(directory, "errors-.jsonl"),
-                rollingInterval: RollingInterval.Day, fileSizeLimitBytes: 5 * 1024 * 1024,
-                rollOnFileSizeLimit: true, retainedFileCountLimit: 14, shared: true), preserveStaticLogger: true);
+            .WriteTo.File(new JsonFormatter(renderMessage: true), Path.Combine(directory, ROLLING_LOG_FILE_NAME),
+                rollingInterval: RollingInterval.Day, fileSizeLimitBytes: MAX_LOG_FILE_BYTES,
+                rollOnFileSizeLimit: true, retainedFileCountLimit: RETAINED_LOG_FILE_COUNT, shared: true), preserveStaticLogger: true);
     }
+
+    private const int VERSION_COMPONENT_COUNT = 3;
+    private const int MAX_LOG_FILE_BYTES = 5 * 1024 * 1024;
+    private const int RETAINED_LOG_FILE_COUNT = 14;
+    private const string ROLLING_LOG_FILE_NAME = "errors-.jsonl";
 }

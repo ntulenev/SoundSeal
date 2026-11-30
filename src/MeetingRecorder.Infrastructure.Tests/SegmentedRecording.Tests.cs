@@ -10,8 +10,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 [Trait("Category", "Integration")]
 public sealed class SegmentedRecordingTests : IDisposable
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
-
     /// <summary>Files become readable at the production fifteen-minute boundary while capture still owns the destination.</summary>
     [Fact(DisplayName = "A full quarter-hour WAV survives loss of its unfinished successor")]
     public Task PublishedQuarterHourSurvivesInterruption() => TestDeadline.Run(async token =>
@@ -128,4 +126,6 @@ public sealed class SegmentedRecordingTests : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => _folder.Delete(true);
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
 }

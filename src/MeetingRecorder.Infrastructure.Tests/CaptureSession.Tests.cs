@@ -23,9 +23,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 /// <summary>Tests capture lifecycles and WAV publication.</summary>
 public sealed class CaptureSessionTests : IDisposable
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
-    private readonly PerformanceClock _clock = new();
-
     /// <summary>Offline recording reopens pinned devices and appends to the same WAV after a pause.</summary>
     [Trait("Category", "Integration")]
     [Fact(DisplayName = "Offline recording reopens pinned devices and appends to the same WAV after a pause")]
@@ -360,9 +357,9 @@ public sealed class CaptureSessionTests : IDisposable
     [Theory(DisplayName = "Driver failures are explained in English for the affected source")]
     [InlineData(false, -2147024891, "desktop apps")]
     [InlineData(true, -2147024891, "Computer audio access was denied")]
-    [InlineData(true, unchecked((int)0x88890004), "disconnected")]
-    [InlineData(false, unchecked((int)0x8889000A), "busy")]
-    [InlineData(true, unchecked((int)0x88890008), "unsupported audio format")]
+    [InlineData(true, AUDIO_DEVICE_INVALIDATED, "disconnected")]
+    [InlineData(false, AUDIO_DEVICE_IN_USE, "busy")]
+    [InlineData(true, UNSUPPORTED_AUDIO_FORMAT, "unsupported audio format")]
     public void DeviceErrorsShouldIdentifySourceAndCause(bool loopback, int code, string expected)
     {
         var native = new IOException("Native audio driver diagnostic", code);
@@ -765,8 +762,6 @@ public sealed class CaptureSessionTests : IDisposable
 
     private sealed class TestEndpoint : IInputEndpoint
     {
-        internal volatile bool FailRead;
-        internal AudioPacket? NextPacket;
         internal Action<Action<AudioPacket>>? Deliver { get; init; }
 
         public TimeSpan EnginePeriod => TimeSpan.FromMilliseconds(10);
@@ -798,6 +793,9 @@ public sealed class CaptureSessionTests : IDisposable
         }
 
         public void Dispose() => Disposed = true;
+
+        internal volatile bool FailRead;
+        internal AudioPacket? NextPacket;
     }
 
     private sealed class StalledSink(IPcmSink file, TaskCompletionSource writing, ManualResetEventSlim resume,
@@ -849,4 +847,11 @@ public sealed class CaptureSessionTests : IDisposable
             base.Write(buffer);
         }
     }
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
+    private readonly PerformanceClock _clock = new();
+
+    private const int AUDIO_DEVICE_INVALIDATED = unchecked((int)0x88890004);
+    private const int AUDIO_DEVICE_IN_USE = unchecked((int)0x8889000A);
+    private const int UNSUPPORTED_AUDIO_FORMAT = unchecked((int)0x88890008);
 }

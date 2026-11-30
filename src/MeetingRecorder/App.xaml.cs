@@ -20,10 +20,6 @@ namespace MeetingRecorder;
     Justification = "WPF owns the application and releases the token source in OnExit.")]
 public partial class App : System.Windows.Application
 {
-    private readonly CancellationTokenSource _lifetime = new();
-    private IHost? _host;
-    private ILogger<App>? _logger;
-
     /// <inheritdoc/>
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -35,7 +31,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _lifetime.Cancel();
-        using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var shutdown = new CancellationTokenSource(_shutdownTimeout);
         if (_host is not null)
         {
             try
@@ -94,4 +90,9 @@ public partial class App : System.Windows.Application
 
     [LoggerMessage(1, LogLevel.Critical, "Unhandled application exception. Terminating={Terminating}.")]
     private static partial void LogUnhandledFailure(ILogger logger, Exception exception, bool terminating);
+
+    private static readonly TimeSpan _shutdownTimeout = TimeSpan.FromSeconds(30);
+    private readonly CancellationTokenSource _lifetime = new();
+    private IHost? _host;
+    private ILogger<App>? _logger;
 }

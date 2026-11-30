@@ -8,9 +8,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Validated capture limits shared by device negotiation and the packet queue.</summary>
 internal sealed class AudioCaptureOptions
 {
-    internal const int DEFAULT_QUEUE_CAPACITY = 512;
-    internal const int CHANNEL_MASK_BITS = sizeof(uint) * 8;
-
     private AudioCaptureOptions(int minimum, int maximum, int channels, int capacity, FrozenSet<SampleEncoding> encodings)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimum);
@@ -26,7 +23,7 @@ internal sealed class AudioCaptureOptions
     }
 
     /// <summary>Defaults used when the host supplies no overrides.</summary>
-    internal static AudioCaptureOptions Default { get; } = new(8_000, 384_000, CHANNEL_MASK_BITS, DEFAULT_QUEUE_CAPACITY,
+    internal static AudioCaptureOptions Default { get; } = new(DEFAULT_MINIMUM_SAMPLE_RATE, DEFAULT_MAXIMUM_SAMPLE_RATE, CHANNEL_MASK_BITS, DEFAULT_QUEUE_CAPACITY,
         Enum.GetValues<SampleEncoding>().ToFrozenSet());
 
     /// <summary>Sample encodings accepted during device negotiation.</summary>
@@ -70,7 +67,7 @@ internal sealed class AudioCaptureOptions
     private static FrozenSet<SampleEncoding> ParseEncodings(string value)
     {
         var encodings = new HashSet<SampleEncoding>();
-        foreach (var name in value.Split(',', StringSplitOptions.TrimEntries))
+        foreach (var name in value.Split(ENCODING_SEPARATOR, StringSplitOptions.TrimEntries))
         {
             if (!Enum.TryParse<SampleEncoding>(name, true, out var encoding)
                 || !Enum.IsDefined(encoding)
@@ -84,4 +81,10 @@ internal sealed class AudioCaptureOptions
 
         return encodings.ToFrozenSet();
     }
+
+    private const int DEFAULT_MINIMUM_SAMPLE_RATE = 8_000;
+    private const int DEFAULT_MAXIMUM_SAMPLE_RATE = 384_000;
+    private const char ENCODING_SEPARATOR = ',';
+    internal const int DEFAULT_QUEUE_CAPACITY = 512;
+    internal const int CHANNEL_MASK_BITS = sizeof(uint) * 8;
 }

@@ -9,11 +9,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Composes the file and the pinned device streams for one session.</summary>
 internal sealed class CaptureFactory : ICaptureFactory
 {
-    private readonly IRecordingClock _clock;
-    private readonly IRecordingStore _store;
-    private readonly AudioCaptureOptions _options;
-    private readonly ILogger<CaptureInterval>? _logger;
-
     /// <summary>Combines the recording store with the shared performance clock and device policy.</summary>
     public CaptureFactory(IRecordingClock clock, IRecordingStore store, AudioCaptureOptions options,
         ILogger<CaptureInterval>? logger = null)
@@ -35,4 +30,9 @@ internal sealed class CaptureFactory : ICaptureFactory
         return new CaptureSession(settings, _clock, file,
             (id, loopback) => WasapiEndpoint.Open(id, loopback, _options), _options.QueueCapacity, _logger);
     }
+
+    private readonly IRecordingClock _clock;
+    private readonly IRecordingStore _store;
+    private readonly AudioCaptureOptions _options;
+    private readonly ILogger<CaptureInterval>? _logger;
 }

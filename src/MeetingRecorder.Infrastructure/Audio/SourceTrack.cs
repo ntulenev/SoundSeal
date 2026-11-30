@@ -5,26 +5,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Maps a device clock to the shared timeline and resamples one post-gain track.</summary>
 internal sealed class SourceTrack
 {
-    private const long MAX_TIMESTAMP_JUMP = 30 * TimeSpan.TicksPerMillisecond;
-    private readonly Queue<(long Start, float[] Samples)> _segments = new();
-    private readonly long _origin;
-    private readonly bool _continueWithoutMicrophone;
-    private long _lastTimedOutputEnd;
-    private long _expectedPosition;
-    private long _lastPosition;
-    private long _lastValidTimestamp;
-    private bool _positionCountsMixFrames;
-    private long _framesSinceAnchor;
-    private double _anchorTime;
-    private double _nextTime;
-    private double _rate;
-    private long _untimedFrames;
-    private bool _waitingForMicrophoneTimestamp;
-    private double _s1, _s2, _s3, _s4;
-    private double _b0, _b1, _b2, _a1, _a2;
-    private float _previous;
-    private long _nextOutput;
-
     /// <summary>Starts a resampled track at the shared interval origin.</summary>
     internal SourceTrack(long origin, bool continueWithoutMicrophone = false)
     {
@@ -116,7 +96,7 @@ internal sealed class SourceTrack
             {
                 var measured = _framesSinceAnchor * (double)TimeSpan.TicksPerSecond
                     / (time - _anchorTime);
-                if (Math.Abs((measured / nominal) - 1) > 0.02)
+                if (Math.Abs((measured / nominal) - 1) > MAX_CLOCK_RATE_DEVIATION)
                 {
                     if (_continueWithoutMicrophone)
                     {
@@ -126,13 +106,14 @@ internal sealed class SourceTrack
                     throw new RecordingException($"{packet.SourceName} could not be synchronized to the recording clock.");
                 }
 
-                _rate += (measured - _rate) * 0.2;
+                _rate += (measured - _rate) * CLOCK_RATE_ADJUSTMENT_WEIGHT;
                 _framesSinceAnchor = 0;
                 _anchorTime = time;
             }
 
             // Follow reliable QPC readings without jumping at each packet boundary.
-            time = _nextTime + Math.Clamp(offset * 0.08, -1000, 1000);
+            time = _nextTime + Math.Clamp(offset * TIMESTAMP_CORRECTION_WEIGHT,
+                -MAX_TIMESTAMP_CORRECTION_TICKS, MAX_TIMESTAMP_CORRECTION_TICKS);
         }
 
         _lastValidTimestamp = packet.Qpc ?? _lastValidTimestamp;
@@ -161,8 +142,8 @@ internal sealed class SourceTrack
             _lastTimedOutputEnd = end;
         }
 
-        if (packet.Data.Length == 0 && Math.Abs(_previous) < 1e-15
-            && Math.Abs(_s1) + Math.Abs(_s2) + Math.Abs(_s3) + Math.Abs(_s4) < 1e-15)
+        if (packet.Data.Length == 0 && Math.Abs(_previous) < SILENCE_EPSILON
+            && Math.Abs(_s1) + Math.Abs(_s2) + Math.Abs(_s3) + Math.Abs(_s4) < SILENCE_EPSILON)
         {
             _previous = 0;
             _s1 = _s2 = _s3 = _s4 = 0;
@@ -257,13 +238,13 @@ internal sealed class SourceTrack
     private void ConfigureFilter(int rate)
     {
         // Two cascaded low-pass biquads before rate conversion. Delay state spans packets.
-        var omega = 2 * Math.PI * Math.Min(7000, rate * 0.43) / rate;
+        var omega = Math.Tau * Math.Min(MAX_FILTER_CUTOFF_HZ, rate * FILTER_CUTOFF_RATE_RATIO) / rate;
         var cos = Math.Cos(omega);
-        var alpha = Math.Sin(omega) / Math.Sqrt(2);
-        _b0 = (1 - cos) / (2 * (1 + alpha));
-        _b1 = 2 * _b0;
+        var alpha = Math.Sin(omega) / _butterworthDamping;
+        _b0 = (1 - cos) / (BIQUAD_SYMMETRIC_TAP_MULTIPLIER * (1 + alpha));
+        _b1 = BIQUAD_SYMMETRIC_TAP_MULTIPLIER * _b0;
         _b2 = _b0;
-        _a1 = -2 * cos / (1 + alpha);
+        _a1 = -BIQUAD_SYMMETRIC_TAP_MULTIPLIER * cos / (1 + alpha);
         _a2 = (1 - alpha) / (1 + alpha);
     }
 
@@ -277,4 +258,34 @@ internal sealed class SourceTrack
         _s4 = (_b2 * first) - (_a2 * second);
         return (float)second;
     }
+
+    private const double MAX_CLOCK_RATE_DEVIATION = 0.02;
+    private const double CLOCK_RATE_ADJUSTMENT_WEIGHT = 0.2;
+    private const double TIMESTAMP_CORRECTION_WEIGHT = 0.08;
+    private const double MAX_TIMESTAMP_CORRECTION_TICKS = 1000;
+    private const double SILENCE_EPSILON = 1e-15;
+    private const double MAX_FILTER_CUTOFF_HZ = 7000;
+    private const double FILTER_CUTOFF_RATE_RATIO = 0.43;
+    private const int BIQUAD_SYMMETRIC_TAP_MULTIPLIER = 2;
+    private static readonly double _butterworthDamping = Math.Sqrt(2);
+
+    private const long MAX_TIMESTAMP_JUMP = 30 * TimeSpan.TicksPerMillisecond;
+    private readonly Queue<(long Start, float[] Samples)> _segments = new();
+    private readonly long _origin;
+    private readonly bool _continueWithoutMicrophone;
+    private long _lastTimedOutputEnd;
+    private long _expectedPosition;
+    private long _lastPosition;
+    private long _lastValidTimestamp;
+    private bool _positionCountsMixFrames;
+    private long _framesSinceAnchor;
+    private double _anchorTime;
+    private double _nextTime;
+    private double _rate;
+    private long _untimedFrames;
+    private bool _waitingForMicrophoneTimestamp;
+    private double _s1, _s2, _s3, _s4;
+    private double _b0, _b1, _b2, _a1, _a2;
+    private float _previous;
+    private long _nextOutput;
 }

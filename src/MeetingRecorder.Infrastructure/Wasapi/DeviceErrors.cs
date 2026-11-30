@@ -18,14 +18,18 @@ internal static class DeviceErrors
         var source = loopback ? "Computer audio" : "Microphone";
         var cause = ex.HResult switch
         {
-            unchecked((int)0x80070005) when !loopback =>
+            ACCESS_DENIED when !loopback =>
                 "access was denied. In Windows Settings, open Privacy & security > " +
                 "Microphone and allow desktop apps to access your microphone.",
-            unchecked((int)0x80070005) => "access was denied.",
-            unchecked((int)0x8889000A) => "is busy. Close the app using the device in exclusive mode.",
-            unchecked((int)0x88890008) => "uses an unsupported audio format.",
+            ACCESS_DENIED => "access was denied.",
+            AUDIO_DEVICE_IN_USE => "is busy. Close the app using the device in exclusive mode.",
+            UNSUPPORTED_AUDIO_FORMAT => "uses an unsupported audio format.",
             _ => "is unavailable or was disconnected. Check its connection and refresh devices."
         };
         return new(source + " " + cause, ex);
     }
+
+    private const int ACCESS_DENIED = unchecked((int)0x80070005);
+    private const int AUDIO_DEVICE_IN_USE = unchecked((int)0x8889000A);
+    private const int UNSUPPORTED_AUDIO_FORMAT = unchecked((int)0x88890008);
 }

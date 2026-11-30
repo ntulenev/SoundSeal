@@ -5,8 +5,6 @@ namespace MeetingRecorder.Infrastructure.Wasapi;
 /// <summary>Adapts the capture client owned and released by the parent AudioClient.</summary>
 internal sealed class WasapiBuffer : IWasapiBuffer
 {
-    private readonly AudioCaptureClient _capture;
-
     /// <summary>Adapts the native capture client to the packet pump.</summary>
     internal WasapiBuffer(AudioCaptureClient capture)
     {
@@ -24,4 +22,6 @@ internal sealed class WasapiBuffer : IWasapiBuffer
 
     /// <inheritdoc/>
     public void Release(int frames) => _capture.ReleaseBuffer(frames);
+
+    private readonly AudioCaptureClient _capture;
 }

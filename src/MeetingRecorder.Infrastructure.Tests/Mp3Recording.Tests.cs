@@ -13,8 +13,6 @@ namespace MeetingRecorder.Infrastructure.Tests;
 [Trait("Category", "Integration")]
 public sealed class Mp3RecordingTests : IDisposable
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
-
     /// <summary>Each layout writes real 48 kbit/s mono frames, including the final short part.</summary>
     [Theory]
     [InlineData(RecordingLayout.SingleFile)]
@@ -124,4 +122,6 @@ public sealed class Mp3RecordingTests : IDisposable
         Assert.True(count > 0);
         Assert.Contains(pcm.Take(count), value => value != 0);
     }
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
 }

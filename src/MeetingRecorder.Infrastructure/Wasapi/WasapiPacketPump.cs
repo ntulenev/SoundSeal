@@ -10,10 +10,6 @@ namespace MeetingRecorder.Infrastructure.Wasapi;
 /// <summary>Transfers packet ownership from WASAPI memory to the recorder's bounded queue.</summary>
 internal sealed class WasapiPacketPump
 {
-    private readonly IWasapiBuffer _buffer;
-    private readonly InputFormat _format;
-    private readonly bool _loopback;
-
     /// <summary>Reads one native capture buffer with its negotiated layout and device role.</summary>
     internal WasapiPacketPump(IWasapiBuffer buffer, InputFormat format, bool loopback)
     {
@@ -70,4 +66,8 @@ internal sealed class WasapiPacketPump
         Marshal.Copy(pointer, bytes, 0, bytes.Length);
         return bytes;
     }
+
+    private readonly IWasapiBuffer _buffer;
+    private readonly InputFormat _format;
+    private readonly bool _loopback;
 }

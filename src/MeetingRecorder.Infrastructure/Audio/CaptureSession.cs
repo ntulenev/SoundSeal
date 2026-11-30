@@ -8,24 +8,6 @@ namespace MeetingRecorder.Infrastructure.Audio;
 /// <summary>Owns the recording destination across pauses and resets the independent peak holds.</summary>
 internal sealed class CaptureSession : ICaptureSession
 {
-    private const long HOLD = TimeSpan.TicksPerMillisecond * 180;
-
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly RecordingSettings _settings;
-    private readonly IRecordingClock _clock;
-    private readonly IRecordingDestination _file;
-    private readonly Func<EndpointId, bool, IInputEndpoint> _open;
-    private readonly int _capacity;
-    private readonly ILogger<CaptureInterval>? _logger;
-    private readonly Lock _levelsLock = new();
-    private float _micPeak, _outputPeak;
-    private long _micUntil, _outputUntil;
-    private bool _microphoneRecovering;
-    private CaptureInterval? _interval;
-    private RecordingProblem? _problem;
-    private bool _completed;
-    private bool _disposed;
-
     /// <summary>Pins the device selection and destination across pause and resume.</summary>
     internal CaptureSession(RecordingSettings settings, IRecordingClock clock,
         IRecordingDestination file, Func<EndpointId, bool, IInputEndpoint> open,
@@ -163,4 +145,22 @@ internal sealed class CaptureSession : ICaptureSession
             until = now + HOLD;
         }
     }
+
+    private const long HOLD = TimeSpan.TicksPerMillisecond * 180;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly RecordingSettings _settings;
+    private readonly IRecordingClock _clock;
+    private readonly IRecordingDestination _file;
+    private readonly Func<EndpointId, bool, IInputEndpoint> _open;
+    private readonly int _capacity;
+    private readonly ILogger<CaptureInterval>? _logger;
+    private readonly Lock _levelsLock = new();
+    private float _micPeak, _outputPeak;
+    private long _micUntil, _outputUntil;
+    private bool _microphoneRecovering;
+    private CaptureInterval? _interval;
+    private RecordingProblem? _problem;
+    private bool _completed;
+    private bool _disposed;
 }
