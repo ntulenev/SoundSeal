@@ -29,6 +29,7 @@ internal abstract partial class FileDestination : IRecordingDestination
 
     internal FrameCount Frames { get; private set; }
 
+    /// <inheritdoc/>
     public void Append(Pcm16Block block)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
@@ -49,9 +50,11 @@ internal abstract partial class FileDestination : IRecordingDestination
         }
     }
 
+    /// <inheritdoc/>
     public Task<RecordingResult> CompleteAsync(EmptyRecordingPolicy emptyPolicy, RecordingProblem? problem, CancellationToken cancellationToken) =>
         Task.Run(() => Complete(emptyPolicy, problem), cancellationToken);
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         _closed = true;

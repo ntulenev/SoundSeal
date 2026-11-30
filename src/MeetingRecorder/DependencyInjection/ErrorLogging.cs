@@ -8,8 +8,12 @@ using Serilog.Formatting.Json;
 
 namespace MeetingRecorder.DependencyInjection;
 
+/// <summary>Configures the recorder's rolling JSON error log.</summary>
 internal static class ErrorLogging
 {
+    /// <summary>Routes error and fatal events to log files in the specified directory.</summary>
+    /// <param name="builder">The recorder host whose logging providers are configured.</param>
+    /// <param name="directory">Directory for the rolling error log files.</param>
     internal static void AddRecorderErrorLog(this IHostApplicationBuilder builder, string directory)
     {
         _ = builder.Logging.ClearProviders();
