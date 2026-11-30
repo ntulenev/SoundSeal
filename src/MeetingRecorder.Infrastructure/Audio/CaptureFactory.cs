@@ -3,6 +3,7 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.Infrastructure.Wasapi;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
@@ -16,7 +17,7 @@ internal sealed class CaptureFactory : ICaptureFactory
     /// <param name="store">Reserves recording destinations for new sessions.</param>
     /// <param name="options">The audio format and capture limits.</param>
     /// <param name="logger">The logger for failures reported by this component.</param>
-    public CaptureFactory(IRecordingClock clock, IRecordingStore store, AudioCaptureOptions options,
+    public CaptureFactory(IRecordingClock clock, IRecordingStore store, IOptions<AudioCaptureOptions> options,
         ILogger<CaptureInterval> logger)
     {
         ArgumentNullException.ThrowIfNull(clock);
@@ -25,7 +26,7 @@ internal sealed class CaptureFactory : ICaptureFactory
         ArgumentNullException.ThrowIfNull(logger);
         _clock = clock;
         _store = store;
-        _options = options;
+        _options = options.Value;
         _logger = logger;
     }
 

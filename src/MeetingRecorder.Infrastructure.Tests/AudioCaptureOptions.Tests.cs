@@ -1,7 +1,10 @@
 using MeetingRecorder.Domain;
 using MeetingRecorder.Infrastructure.Audio;
+using MeetingRecorder.Infrastructure.DependencyInjection;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MeetingRecorder.Infrastructure.Tests;
 
@@ -17,7 +20,7 @@ public sealed class AudioCaptureOptionsTests
     [InlineData("MaximumChannels", "33")]
     [InlineData("QueueCapacity", "0")]
     public void LimitsMustBePositiveAndOrdered(string key, string value) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Read(key, value));
+        Assert.Contains(key, Assert.Throws<OptionsValidationException>(() => Read(key, value)).Message, StringComparison.Ordinal);
 
     /// <summary>A malformed value identifies its configuration key.</summary>
     [Theory(DisplayName = "A malformed value identifies its configuration key")]
@@ -44,7 +47,7 @@ public sealed class AudioCaptureOptionsTests
             ["AudioCapture:QueueCapacity"] = "8",
             ["AudioCapture:AllowedEncodings"] = "pcm16, Float32"
         }).Build();
-        var options = AudioCaptureOptions.Read(config);
+        var options = Read(config);
         Assert.Equal(8, options.QueueCapacity);
         Assert.Equal(4, new InputFormat(16000, 2, 16, false, 0, options).Stride);
         Assert.Equal(4, new InputFormat(48000, 1, 32, true, 0, options).Stride);
@@ -54,7 +57,27 @@ public sealed class AudioCaptureOptionsTests
         Assert.Throws<RecordingException>(() => new InputFormat(44100, 2, 64, true, 0, options));
     }
 
+    /// <summary>Host startup rejects invalid capture settings before services are used.</summary>
+    [Fact(DisplayName = "Host startup validates audio capture options")]
+    public void StartupValidatesCaptureOptions()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["AudioCapture:QueueCapacity"] = "0" }).Build();
+        using var provider = new ServiceCollection().AddMeetingRecorderInfrastructure(configuration)
+            .BuildServiceProvider();
+        var validator = provider.GetRequiredService<IStartupValidator>();
+
+        var error = Assert.Throws<OptionsValidationException>(validator.Validate);
+        Assert.Contains("QueueCapacity", error.Message, StringComparison.Ordinal);
+    }
+
     private static AudioCaptureOptions Read(string key, string value) =>
-        AudioCaptureOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(
+        Read(new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?> { ["AudioCapture:" + key] = value }).Build());
+
+    private static AudioCaptureOptions Read(IConfiguration config)
+    {
+        using var provider = new ServiceCollection().AddMeetingRecorderInfrastructure(config).BuildServiceProvider();
+        return provider.GetRequiredService<IOptions<AudioCaptureOptions>>().Value;
+    }
 }

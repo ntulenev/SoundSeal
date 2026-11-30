@@ -13,6 +13,7 @@ using MeetingRecorder.TestSupport;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 using Moq;
 
@@ -513,7 +514,7 @@ public sealed class CaptureSessionTests : IDisposable
     public Task UnstartedSessionShouldReleaseItsReservationAsync() =>
         TestDeadline.Run(async cancellationToken =>
         {
-            var factory = new CaptureFactory(_clock, new WaveRecordingStore(new TestLogger<WaveRecordingStore>()), AudioCaptureOptions.Default, new TestLogger<CaptureInterval>());
+            var factory = new CaptureFactory(_clock, new WaveRecordingStore(new TestLogger<WaveRecordingStore>()), Options.Create(AudioCaptureOptions.Default), new TestLogger<CaptureInterval>());
             using (var session = await factory.OpenAsync(new("m", "o", _folder.FullName), cancellationToken))
             {
                 _folder.GetFiles("*.partial").Should().ContainSingle();
