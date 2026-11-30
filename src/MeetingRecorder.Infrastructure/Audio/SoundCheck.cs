@@ -3,6 +3,7 @@ using MeetingRecorder.Domain;
 using MeetingRecorder.Infrastructure.Wasapi;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MeetingRecorder.Infrastructure.Audio;
 
@@ -15,7 +16,11 @@ internal sealed class SoundCheck : ISoundCheck
     /// <param name="clock">The shared monotonic clock used to align capture.</param>
     /// <param name="options">The audio format and capture limits.</param>
     /// <param name="logger">The logger for failures reported by this component.</param>
-    public SoundCheck(IRecordingClock clock, AudioCaptureOptions options, ILogger<CaptureInterval> logger)
+    public SoundCheck(IRecordingClock clock, IOptions<AudioCaptureOptions> options, ILogger<CaptureInterval> logger)
+        : this(clock, (options ?? throw new ArgumentNullException(nameof(options))).Value, logger)
+    { }
+
+    private SoundCheck(IRecordingClock clock, AudioCaptureOptions options, ILogger<CaptureInterval> logger)
         : this(clock, (id, loopback) => WasapiEndpoint.Open(id, loopback, options), SoundCheckPlayback.ToneAsync,
             options.QueueCapacity, logger)
     { }

@@ -335,6 +335,13 @@ dotnet_diagnostic.CA2007.severity = none
 [*.Tests/**.cs]
 dotnet_diagnostic.CA2007.severity = none
 
+# Host startup and dependency registration bind raw configuration to typed options.
+[**/DependencyInjection/**.cs]
+dotnet_diagnostic.SS0009.severity = none
+
+[MeetingRecorder/App.xaml.cs]
+dotnet_diagnostic.SS0009.severity = none
+
 # Domain folders organize source files while the public types share one namespace.
 [MeetingRecorder.Domain/**.cs]
 dotnet_style_namespace_match_folder = false
