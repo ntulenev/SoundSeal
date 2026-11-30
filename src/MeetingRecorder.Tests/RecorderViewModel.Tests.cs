@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 using FluentAssertions;
@@ -302,6 +304,11 @@ public sealed partial class RecorderViewModelTests
             .AddSingleton<IUiTimer>(timer).BuildServiceProvider();
         var window = services.GetRequiredService<MainWindow>();
         var model = services.GetRequiredService<RecorderViewModel>();
+        // The test dispatcher runs without the application's Fluent resource dictionary.
+        window.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml", UriKind.Relative)
+        });
         window.DataContext.Should().BeSameAs(model);
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Left = -20000;
@@ -338,6 +345,21 @@ public sealed partial class RecorderViewModelTests
                     new Rect(control.RenderSize));
                 bounds.Bottom.Should().BeLessThan(window.ActualHeight);
                 bounds.Top.Should().BeGreaterThan(0);
+            }
+
+            foreach (var combo in Descendants(window).OfType<ComboBox>())
+            {
+                foreach (var x in new[] { 10d, combo.ActualWidth / 2, combo.ActualWidth - 14 })
+                {
+                    var point = combo.TranslatePoint(new Point(x, combo.ActualHeight / 2), window);
+                    var hit = Assert.IsType<UIElement>(window.InputHitTest(point), exactMatch: false);
+                    hit.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+                    {
+                        RoutedEvent = Mouse.MouseDownEvent
+                    });
+                    Assert.True(combo.IsDropDownOpen, $"{AutomationProperties.GetName(combo)} did not open at {x}.");
+                    combo.IsDropDownOpen = false;
+                }
             }
 
             model.Microphone.Should().Be(microphone);
