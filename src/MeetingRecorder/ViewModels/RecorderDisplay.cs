@@ -38,6 +38,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
         RecorderState.Starting or RecorderState.Resuming => "Connecting to audio devices…",
         RecorderState.Pausing => "Pausing…",
         RecorderState.Saving => "Saving recording…",
+        RecorderState.Recording when Peaks.MicrophoneRecovering => "Recovering microphone…",
         RecorderState.Ready or RecorderState.Recording or RecorderState.Paused
             or RecorderState.Saved or RecorderState.Error => State.ToString(),
         _ => "Unknown"

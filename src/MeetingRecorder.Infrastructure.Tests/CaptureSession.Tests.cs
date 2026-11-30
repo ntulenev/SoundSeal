@@ -443,6 +443,10 @@ public sealed class CaptureSessionTests : IDisposable
             Interlocked.Exchange(ref now, TimeSpan.TicksPerSecond);
             await WaitForSignalAsync(() => session.Levels.Microphone.Value > 0.1f, cancellationToken);
             session.Levels.Computer.Value.Should().Be(0);
+            // The hardware supplies an unusable timestamp, then no more mic packets.
+            mic.NextPacket = MixingTests.Tone(false, 0, -1, 1.1, 440);
+            Interlocked.Add(ref now, TimeSpan.TicksPerSecond);
+            await WaitForSignalAsync(() => session.Levels.MicrophoneRecovering, cancellationToken);
             await session.EndIntervalAsync(now, cancellationToken);
             session.Levels.Should().Be(default(Levels));
 
@@ -452,7 +456,8 @@ public sealed class CaptureSessionTests : IDisposable
             await WaitForSignalAsync(() => session.Levels.Computer.Value > 0.1f, cancellationToken);
             session.Levels.Microphone.Value.Should().Be(0);
             var result = await session.CompleteAsync(EmptyRecordingPolicy.Keep, cancellationToken);
-            result.Frames.Value.Should().Be(32000);
+            result.Frames.Value.Should().Be(48000);
+            Assert.True(result.IsSuccessful, result.Problem?.Message);
         });
 
     /// <summary>A nonexistent Windows endpoint rolls back the file and allows a second attempt.</summary>

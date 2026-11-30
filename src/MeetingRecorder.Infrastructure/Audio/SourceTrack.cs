@@ -8,6 +8,8 @@ internal sealed class SourceTrack
     private const long MAX_TIMESTAMP_JUMP = 30 * TimeSpan.TicksPerMillisecond;
     private readonly Queue<(long Start, float[] Samples)> _segments = new();
     private readonly long _origin;
+    private readonly bool _continueWithoutMicrophone;
+    private long _lastTimedOutputEnd;
     private long _expectedPosition;
     private long _lastPosition;
     private long _lastValidTimestamp;
@@ -16,17 +18,23 @@ internal sealed class SourceTrack
     private double _anchorTime;
     private double _nextTime;
     private double _rate;
-    private bool _invalid;
+    private long _untimedFrames;
+    private bool _waitingForMicrophoneTimestamp;
     private double _s1, _s2, _s3, _s4;
     private double _b0, _b1, _b2, _a1, _a2;
     private float _previous;
     private long _nextOutput;
 
     /// <summary>Starts a resampled track at the shared interval origin.</summary>
-    internal SourceTrack(long origin)
+    internal SourceTrack(long origin, bool continueWithoutMicrophone = false)
     {
         _origin = origin;
+        _continueWithoutMicrophone = continueWithoutMicrophone;
     }
+
+    /// <summary>Warn after one second of the meeting timeline without located microphone audio.</summary>
+    internal bool IsRecoveringAt(long end) =>
+        _continueWithoutMicrophone && end - _lastTimedOutputEnd > RecordingFormat.SampleRate;
 
     /// <summary>Aligns the packet against previously written output frames.</summary>
     internal void Add(AudioPacket packet, long written)
@@ -34,28 +42,47 @@ internal sealed class SourceTrack
         ArgumentNullException.ThrowIfNull(packet);
         var initial = _rate == 0;
         var nominal = packet.Format.Rate;
-        if (initial)
-        {
-            _rate = nominal;
-            ConfigureFilter(nominal);
-        }
-
         // A shared-mode loopback client can deliver 48 kHz PCM while its endpoint
         // position advances at the 16 kHz Bluetooth transport rate.
         var atExpectedPosition = packet.Position == _expectedPosition;
         var positionGap = packet.Loopback
             ? _positionCountsMixFrames && packet.Position > _expectedPosition
             : !atExpectedPosition;
-        if (packet.Qpc is null && (initial || _invalid || positionGap || packet.Discontinuity ||
-            (packet.Loopback && packet.Position <= _lastPosition)))
+        var recovering = _waitingForMicrophoneTimestamp;
+        if (packet.Qpc.HasValue)
         {
-            throw new RecordingException($"{packet.SourceName} stopped providing reliable audio timestamps.");
+            if (_continueWithoutMicrophone && !initial && packet.Qpc <= _lastValidTimestamp)
+            {
+                _waitingForMicrophoneTimestamp = true;
+                return;
+            }
+            if (!packet.Loopback && _untimedFrames > 0 && (positionGap || _nextOutput < written))
+            {
+                recovering = true;
+            }
+            // After the mixer filled a gap with silence, trim the returning packet
+            // at the written boundary. A fresh timestamp also locates a reset counter.
+            if (_continueWithoutMicrophone && (_nextOutput < written || packet.Position < _lastPosition))
+            {
+                recovering = true;
+            }
+            _untimedFrames = 0;
+        }
+        else if (!CanExtrapolate(packet, initial || positionGap || packet.Discontinuity, written))
+        {
+            _waitingForMicrophoneTimestamp = true;
+            return;
         }
 
-        _invalid = packet.Qpc is null;
+        if (initial)
+        {
+            _rate = nominal;
+            ConfigureFilter(nominal);
+        }
+
         var time = packet.Qpc ?? _nextTime;
         var offset = time - _nextTime;
-        var restart = initial || positionGap || packet.Discontinuity || Math.Abs(offset) > MAX_TIMESTAMP_JUMP;
+        var restart = initial || recovering || positionGap || packet.Discontinuity || Math.Abs(offset) > MAX_TIMESTAMP_JUMP;
         // The device may lose frames or reset its counter after a scheduling gap.
         // A fresh QPC timestamp still locates the next packet on the meeting timeline.
         if (!initial && restart && time <= _lastValidTimestamp)
@@ -63,12 +90,11 @@ internal sealed class SourceTrack
             throw new RecordingException($"{packet.SourceName} reported a discontinuity without an advancing timestamp.");
         }
 
-        if (!initial && packet.Position < _lastPosition && !packet.Discontinuity)
+        if (!initial && !recovering && packet.Position < _lastPosition && !packet.Discontinuity)
         {
             throw new RecordingException($"{packet.SourceName} reported a discontinuity with a backward device position.");
         }
 
-        _lastValidTimestamp = packet.Qpc ?? _lastValidTimestamp;
         if (restart)
         {
             _framesSinceAnchor = 0;
@@ -79,6 +105,10 @@ internal sealed class SourceTrack
             // Only append output beyond the end of the already aligned segment.
             var firstFrame = (long)Math.Ceiling((time - _origin) / RecordingFormat.TicksPerFrame);
             _nextOutput = Math.Max(_nextOutput, firstFrame);
+            if (recovering)
+            {
+                _nextOutput = Math.Max(_nextOutput, written);
+            }
         }
         else
         {
@@ -88,6 +118,11 @@ internal sealed class SourceTrack
                     / (time - _anchorTime);
                 if (Math.Abs((measured / nominal) - 1) > 0.02)
                 {
+                    if (_continueWithoutMicrophone)
+                    {
+                        _waitingForMicrophoneTimestamp = true;
+                        return;
+                    }
                     throw new RecordingException($"{packet.SourceName} could not be synchronized to the recording clock.");
                 }
 
@@ -100,6 +135,7 @@ internal sealed class SourceTrack
             time = _nextTime + Math.Clamp(offset * 0.08, -1000, 1000);
         }
 
+        _lastValidTimestamp = packet.Qpc ?? _lastValidTimestamp;
         _positionCountsMixFrames = !initial && atExpectedPosition;
         _lastPosition = packet.Position;
         _expectedPosition = packet.Position + packet.Frames;
@@ -108,6 +144,7 @@ internal sealed class SourceTrack
         _nextTime = time + (packet.Frames * step);
         var end = (long)Math.Ceiling((_nextTime - _origin) / RecordingFormat.TicksPerFrame);
         var start = _nextOutput;
+        _waitingForMicrophoneTimestamp = recovering && end <= start;
         if (end <= start)
         {
             return;
@@ -117,6 +154,11 @@ internal sealed class SourceTrack
         if (start < written)
         {
             throw new RecordingException($"{packet.SourceName} packets arrived too late to synchronize the recording.");
+        }
+
+        if (packet.Qpc.HasValue)
+        {
+            _lastTimedOutputEnd = end;
         }
 
         if (packet.Data.Length == 0 && Math.Abs(_previous) < 1e-15
@@ -185,6 +227,31 @@ internal sealed class SourceTrack
 
             _ = _segments.Dequeue();
         }
+    }
+
+    private bool CanExtrapolate(AudioPacket packet, bool ambiguous, long written)
+    {
+        var previousTimestampMissing = _untimedFrames > 0;
+        _untimedFrames += packet.Frames;
+        if (packet.Loopback)
+        {
+            if (ambiguous || previousTimestampMissing || packet.Position <= _lastPosition)
+            {
+                throw new RecordingException($"{packet.SourceName} stopped providing reliable audio timestamps.");
+            }
+            return true;
+        }
+
+        // Beyond one second, wait for an anchor instead of extrapolating further.
+        if (_untimedFrames > packet.Format.Rate)
+        {
+            if (_continueWithoutMicrophone)
+            {
+                return false;
+            }
+            throw new RecordingException("Microphone stopped providing reliable audio timestamps for over one second of audio.");
+        }
+        return !ambiguous && !_waitingForMicrophoneTimestamp && _nextOutput >= written;
     }
 
     private void ConfigureFilter(int rate)

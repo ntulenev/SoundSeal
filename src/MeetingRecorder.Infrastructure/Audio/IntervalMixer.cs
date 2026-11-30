@@ -21,14 +21,15 @@ internal sealed class IntervalMixer
     private long _written;
 
     /// <summary>Aligns both tracks to the same clock origin and writes sequential PCM blocks.</summary>
-    internal IntervalMixer(CaptureTimestamp start, IPcmSink file, Action<Levels> meter)
+    internal IntervalMixer(CaptureTimestamp start, IPcmSink file, Action<Levels> meter,
+        bool continueWithoutMicrophone = false)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(meter);
         _start = start.Ticks;
         _file = file;
         _meter = meter;
-        _mic = new(start.Ticks);
+        _mic = new(start.Ticks, continueWithoutMicrophone);
         _output = new(start.Ticks);
     }
 
@@ -52,7 +53,7 @@ internal sealed class IntervalMixer
             if (!_mic.HasSamplesBefore(end) && !_output.HasSamplesBefore(end))
             {
                 _file.Append(new Pcm16Block(_silence.AsSpan(0, count * sizeof(short))));
-                _meter(default);
+                _meter(new(0, 0, _mic.IsRecoveringAt(end)));
                 _written = end;
                 continue;
             }
@@ -73,7 +74,7 @@ internal sealed class IntervalMixer
             }
 
             _file.Append(new Pcm16Block(_pcm.AsSpan(0, count * sizeof(short))));
-            _meter(new(micPeak, outPeak));
+            _meter(new(micPeak, outPeak, _mic.IsRecoveringAt(end)));
             _written += count;
         }
     }

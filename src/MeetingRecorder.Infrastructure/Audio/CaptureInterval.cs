@@ -24,6 +24,7 @@ internal sealed partial class CaptureInterval
     private readonly Channel<List<Message>> _queue;
     private readonly ILogger<CaptureInterval> _logger;
     private readonly int _capacity;
+    private readonly bool _continueWithoutMicrophone;
     private readonly long _created = Stopwatch.GetTimestamp();
     private readonly TaskCompletionSource<CaptureTimestamp> _ready =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -43,7 +44,7 @@ internal sealed partial class CaptureInterval
     internal CaptureInterval(EndpointId? microphone, EndpointId? outputId, IRecordingClock clock,
         Func<EndpointId, bool, IInputEndpoint> open, IPcmSink file,
         Action<Levels> meter, Action<RecordingProblem> interrupt, int capacity, CancellationToken cancellationToken,
-        ILogger<CaptureInterval>? logger = null)
+        ILogger<CaptureInterval>? logger = null, bool continueWithoutMicrophone = false)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(open);
@@ -52,6 +53,7 @@ internal sealed partial class CaptureInterval
         ArgumentNullException.ThrowIfNull(interrupt);
         _clock = clock;
         _capacity = capacity;
+        _continueWithoutMicrophone = continueWithoutMicrophone;
         _logger = logger ?? NullLogger<CaptureInterval>.Instance;
         _lastMixedBatch = _created;
         _interrupt = interrupt;
@@ -161,7 +163,11 @@ internal sealed partial class CaptureInterval
         }
         if (packet.Qpc < 0 || packet.Qpc - _clock.Now.Ticks > FUTURE_TOLERANCE)
         {
-            throw new RecordingException("The device returned an invalid audio timestamp.");
+            if (packet.Loopback || !_continueWithoutMicrophone)
+            {
+                throw new RecordingException("The device returned an invalid audio timestamp.");
+            }
+            packet = packet with { Qpc = null };
         }
 
         Send(new(packet, 0));
@@ -203,7 +209,7 @@ internal sealed partial class CaptureInterval
         try
         {
             var start = await Started.WaitAsync(cancellationToken).ConfigureAwait(false);
-            mixer = new IntervalMixer(start, file, meter);
+            mixer = new IntervalMixer(start, file, meter, _continueWithoutMicrophone);
             await foreach (var batch in _queue.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 MixBatch(mixer, batch);

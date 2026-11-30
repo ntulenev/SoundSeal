@@ -84,27 +84,49 @@ public sealed class MixingTests : IDisposable
     }
 
     /// <summary>Microphone packet loss leaves the other participant audible across the gap.</summary>
-    [Fact(DisplayName = "A meeting WAV preserves computer audio during a microphone dropout")]
+    [Theory(DisplayName = "A meeting WAV preserves computer audio during a microphone dropout")]
+    [InlineData(5410, true)]
+    [InlineData(6000, false)]
     [Trait("Category", "Integration")]
-    public void MicrophoneDropoutShouldPreserveTheMeeting()
+    public void MicrophoneDropoutShouldPreserveTheMeeting(long position, bool discontinuity)
     {
         using var file = FileDestination.Create(Folder.FullName, DateTime.Now);
-        var mixer = new IntervalMixer(0, file, _ => { });
-        mixer.Add(Tone(true, 0, 0, 0.3, 800));
-        mixer.Add(Tone(false, 0, 0, 0.1, 400));
+        var levels = new Levels();
+        var mixer = new IntervalMixer(0, file, value => levels = value, continueWithoutMicrophone: true);
+        mixer.Add(Tone(true, 0, 0, 2.2, 800));
+        mixer.Add(Tone(false, 1000, 0, 0.1, 400));
         mixer.Drain(SECOND / 10);
-        mixer.Add(Tone(false, 8820, SECOND / 5, 0.1, 400) with { Discontinuity = true });
-        mixer.Drain(3 * SECOND / 10);
+        // A flag or a jump makes the untimed packet impossible to place.
+        var untimed = Tone(false, position, 0, 0.05, 400) with { Qpc = null };
+        mixer.Add(untimed with { Discontinuity = discontinuity });
+        mixer.Add(untimed with { Position = 5410 });
+        mixer.Drain(SECOND / 5);
+        Assert.False(levels.MicrophoneRecovering);
+        for (var i = 0; i < 38; i++)
+        {
+            mixer.Add(untimed with { Position = 5410 + ((long)(i + 1) * untimed.Frames) });
+            var boundary = (SECOND / 5) + ((i + 1) * SECOND / 20);
+            mixer.Drain(boundary);
+            Assert.Equal(boundary > SECOND + (SECOND / 10), levels.MicrophoneRecovering);
+        }
+        // A driver can repeat an old timestamp before it supplies a usable one.
+        mixer.Add(Tone(false, 0, 0, 0.1, 400));
+        mixer.Add(Tone(false, 0, 21 * SECOND / 10, 0.1, 400));
+        mixer.Drain(22 * SECOND / 10);
+        Assert.False(levels.MicrophoneRecovering);
 
         var samples = Read(file.Complete(EmptyRecordingPolicy.Keep, null));
-        Assert.Equal(4800, samples.Length);
-        foreach (var start in new[] { 160, 1760, 3360 })
+        Assert.Equal(35200, samples.Length);
+        for (var start = 160; start < samples.Length; start += 1600)
         {
             Assert.True(Energy(samples, start, 1200, 800) > 0.1);
+            if (start is >= 1600 and < 33600)
+            {
+                Assert.True(Energy(samples, start, 1200, 400) < 0.002);
+            }
         }
         Assert.True(Energy(samples, 160, 1200, 400) > 0.1);
-        Assert.True(Energy(samples, 1760, 1200, 400) < 0.002);
-        Assert.True(Energy(samples, 3360, 1200, 400) > 0.1);
+        Assert.True(Energy(samples, 33760, 1200, 400) > 0.1);
     }
 
     /// <summary>Twenty seconds without loopback preserve speech order and silence.</summary>
@@ -222,16 +244,26 @@ public sealed class MixingTests : IDisposable
         format.Decode(bytes).Should().Be(0);
     }
 
-    /// <summary>One missing timestamp is extrapolated and repeated errors interrupt.</summary>
+    /// <summary>Contiguous microphone audio survives a burst of missing timestamps.</summary>
     [Trait("Category", "Unit")]
-    [Fact(DisplayName = "One missing timestamp is extrapolated and repeated errors interrupt")]
+    [Fact(DisplayName = "Microphone frame continuity bridges up to one second without timestamps")]
     public void InvalidTimestampShouldHaveBoundedRecovery()
     {
         var track = new SourceTrack(0);
         var packet = Tone(false, 0, 0, 0.01, 500);
-        track.Add(packet, 0);
-        track.Add(packet with { Position = 441, Qpc = null }, 0);
-        var act = () => track.Add(packet with { Position = 882, Qpc = null }, 0);
+        for (var burst = 0; burst < 2; burst++)
+        {
+            // A reliable QPC can locate the microphone even if its counter resets.
+            track.Add(packet with { Qpc = burst * 101 * (SECOND / 100) }, 0);
+            for (var i = 1; i <= 100; i++)
+            {
+                track.Add(packet with { Position = i * packet.Frames, Qpc = null }, 0);
+            }
+        }
+        var tail = new float[160];
+        track.Read(16000, tail);
+        Assert.Contains(tail, sample => sample > 0.05f);
+        var act = () => track.Add(packet with { Position = 101 * packet.Frames, Qpc = null }, 0);
         act.Should().Throw<RecordingException>().WithMessage("*timestamps*");
     }
 

@@ -114,6 +114,7 @@ When reporting a recording issue, include the version shown below **SoundSeal** 
 | What you see or hear | What to check |
 | --- | --- |
 | **Microphone** stays **Silent** while you speak | Check the selected input, the microphone's hardware mute switch, and the Windows input level. In Windows microphone privacy settings, allow desktop apps to access the microphone. |
+| **Recovering microphone…** appears during a meeting | Recording continues, including computer audio. After one second without reliably timed microphone audio, SoundSeal shows this status in both views. Gaps in the microphone track are silent. The status returns to **Recording** when microphone timing recovers. |
 | **Computer audio** stays **Silent** while someone else speaks | Check that the calling app uses the playback device selected in SoundSeal. WASAPI loopback captures the shared mix on that device, including browser audio and notifications. Protected content and apps using exclusive mode may be unavailable for capture. |
 | Recording stops immediately with a device discontinuity when a Bluetooth call starts | Use SoundSeal 3.1.7 or later. During a call, a Sony WH-1000XM5 can flag a microphone packet after a brief gap. SoundSeal resumes at the next reliable timestamp and leaves silence in the missing portion of that source. It also handles the headset’s 48 kHz playback samples and 16 kHz device counter. |
 | A device is missing or busy | Connect the device or close the app using it in exclusive mode, then click **Refresh devices**. |

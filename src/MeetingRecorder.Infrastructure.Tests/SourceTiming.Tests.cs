@@ -62,14 +62,18 @@ public sealed class SourceTimingTests
         Assert.All(tail, value => Assert.True(value > 0.05f));
     }
 
-    /// <summary>A missing timestamp cannot locate a microphone packet after a reported gap.</summary>
-    [Fact(DisplayName = "A microphone gap without a usable timestamp identifies the failing input")]
-    public void MicrophoneGapWithoutTimestampShouldInterrupt()
+    /// <summary>Untimed microphone packets before the first anchor cannot locate speech.</summary>
+    [Fact(DisplayName = "A microphone can acquire its first timestamp after capture starts")]
+    public void MicrophoneShouldWaitForItsFirstTimestamp()
     {
         var track = new SourceTrack(0);
-        track.Add(new(false, FORMAT, 0, 0, 160, []), 0);
-        var add = () => track.Add(new(false, FORMAT, 320, null, 160, [], true), 0);
-        add.Should().Throw<RecordingException>().WithMessage("Microphone*reliable audio timestamps*");
+        var voice = Enumerable.Repeat((byte)64, 320).ToArray();
+        track.Add(new(false, FORMAT, 0, null, 160, voice), 0);
+        track.Add(new(false, FORMAT, 160, 100000, 160, voice), 200);
+        var samples = new float[320];
+        track.Read(0, samples);
+        Assert.All(samples[..200], value => Assert.Equal(0f, value));
+        Assert.Contains(samples[200..], value => value > 0.05f);
     }
 
     /// <summary>Samples arriving after their output frames were written cannot replace silence.</summary>
