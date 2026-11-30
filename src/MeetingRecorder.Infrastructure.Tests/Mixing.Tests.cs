@@ -91,8 +91,9 @@ public sealed class MixingTests : IDisposable
     public void MicrophoneDropoutShouldPreserveTheMeeting(long position, bool discontinuity)
     {
         using var file = FileDestination.Create(Folder.FullName, DateTime.Now);
-        var mixer = new IntervalMixer(0, file, _ => { });
-        mixer.Add(Tone(true, 0, 0, 0.3, 800));
+        var levels = new Levels();
+        var mixer = new IntervalMixer(0, file, value => levels = value, continueWithoutMicrophone: true);
+        mixer.Add(Tone(true, 0, 0, 2.2, 800));
         mixer.Add(Tone(false, 1000, 0, 0.1, 400));
         mixer.Drain(SECOND / 10);
         // A flag or a jump makes the untimed packet impossible to place.
@@ -100,18 +101,32 @@ public sealed class MixingTests : IDisposable
         mixer.Add(untimed with { Discontinuity = discontinuity });
         mixer.Add(untimed with { Position = 5410 });
         mixer.Drain(SECOND / 5);
-        mixer.Add(Tone(false, 0, SECOND / 5, 0.1, 400));
-        mixer.Drain(3 * SECOND / 10);
+        Assert.False(levels.MicrophoneRecovering);
+        for (var i = 0; i < 38; i++)
+        {
+            mixer.Add(untimed with { Position = 5410 + ((long)(i + 1) * untimed.Frames) });
+            var boundary = (SECOND / 5) + ((i + 1) * SECOND / 20);
+            mixer.Drain(boundary);
+            Assert.Equal(boundary > SECOND + (SECOND / 10), levels.MicrophoneRecovering);
+        }
+        // A driver can repeat an old timestamp before it supplies a usable one.
+        mixer.Add(Tone(false, 0, 0, 0.1, 400));
+        mixer.Add(Tone(false, 0, 21 * SECOND / 10, 0.1, 400));
+        mixer.Drain(22 * SECOND / 10);
+        Assert.False(levels.MicrophoneRecovering);
 
         var samples = Read(file.Complete(EmptyRecordingPolicy.Keep, null));
-        Assert.Equal(4800, samples.Length);
-        foreach (var start in new[] { 160, 1760, 3360 })
+        Assert.Equal(35200, samples.Length);
+        for (var start = 160; start < samples.Length; start += 1600)
         {
             Assert.True(Energy(samples, start, 1200, 800) > 0.1);
+            if (start is >= 1600 and < 33600)
+            {
+                Assert.True(Energy(samples, start, 1200, 400) < 0.002);
+            }
         }
         Assert.True(Energy(samples, 160, 1200, 400) > 0.1);
-        Assert.True(Energy(samples, 1760, 1200, 400) < 0.002);
-        Assert.True(Energy(samples, 3360, 1200, 400) > 0.1);
+        Assert.True(Energy(samples, 33760, 1200, 400) > 0.1);
     }
 
     /// <summary>Twenty seconds without loopback preserve speech order and silence.</summary>

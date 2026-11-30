@@ -8,6 +8,8 @@ internal sealed class SourceTrack
     private const long MAX_TIMESTAMP_JUMP = 30 * TimeSpan.TicksPerMillisecond;
     private readonly Queue<(long Start, float[] Samples)> _segments = new();
     private readonly long _origin;
+    private readonly bool _continueWithoutMicrophone;
+    private long _lastTimedOutputEnd;
     private long _expectedPosition;
     private long _lastPosition;
     private long _lastValidTimestamp;
@@ -24,10 +26,15 @@ internal sealed class SourceTrack
     private long _nextOutput;
 
     /// <summary>Starts a resampled track at the shared interval origin.</summary>
-    internal SourceTrack(long origin)
+    internal SourceTrack(long origin, bool continueWithoutMicrophone = false)
     {
         _origin = origin;
+        _continueWithoutMicrophone = continueWithoutMicrophone;
     }
+
+    /// <summary>Warn after one second of the meeting timeline without located microphone audio.</summary>
+    internal bool IsRecoveringAt(long end) =>
+        _continueWithoutMicrophone && end - _lastTimedOutputEnd > RecordingFormat.SampleRate;
 
     /// <summary>Aligns the packet against previously written output frames.</summary>
     internal void Add(AudioPacket packet, long written)
@@ -44,7 +51,18 @@ internal sealed class SourceTrack
         var recovering = _waitingForMicrophoneTimestamp;
         if (packet.Qpc.HasValue)
         {
+            if (_continueWithoutMicrophone && !initial && packet.Qpc <= _lastValidTimestamp)
+            {
+                _waitingForMicrophoneTimestamp = true;
+                return;
+            }
             if (!packet.Loopback && _untimedFrames > 0 && (positionGap || _nextOutput < written))
+            {
+                recovering = true;
+            }
+            // After the mixer filled a gap with silence, trim the returning packet
+            // at the written boundary. A fresh timestamp also locates a reset counter.
+            if (_continueWithoutMicrophone && (_nextOutput < written || packet.Position < _lastPosition))
             {
                 recovering = true;
             }
@@ -77,7 +95,6 @@ internal sealed class SourceTrack
             throw new RecordingException($"{packet.SourceName} reported a discontinuity with a backward device position.");
         }
 
-        _lastValidTimestamp = packet.Qpc ?? _lastValidTimestamp;
         if (restart)
         {
             _framesSinceAnchor = 0;
@@ -101,6 +118,11 @@ internal sealed class SourceTrack
                     / (time - _anchorTime);
                 if (Math.Abs((measured / nominal) - 1) > 0.02)
                 {
+                    if (_continueWithoutMicrophone)
+                    {
+                        _waitingForMicrophoneTimestamp = true;
+                        return;
+                    }
                     throw new RecordingException($"{packet.SourceName} could not be synchronized to the recording clock.");
                 }
 
@@ -113,6 +135,7 @@ internal sealed class SourceTrack
             time = _nextTime + Math.Clamp(offset * 0.08, -1000, 1000);
         }
 
+        _lastValidTimestamp = packet.Qpc ?? _lastValidTimestamp;
         _positionCountsMixFrames = !initial && atExpectedPosition;
         _lastPosition = packet.Position;
         _expectedPosition = packet.Position + packet.Frames;
@@ -131,6 +154,11 @@ internal sealed class SourceTrack
         if (start < written)
         {
             throw new RecordingException($"{packet.SourceName} packets arrived too late to synchronize the recording.");
+        }
+
+        if (packet.Qpc.HasValue)
+        {
+            _lastTimedOutputEnd = end;
         }
 
         if (packet.Data.Length == 0 && Math.Abs(_previous) < 1e-15
@@ -214,9 +242,13 @@ internal sealed class SourceTrack
             return true;
         }
 
-        // Bound both extrapolation and skipped speech to one second of captured PCM.
+        // Beyond one second, wait for an anchor instead of extrapolating further.
         if (_untimedFrames > packet.Format.Rate)
         {
+            if (_continueWithoutMicrophone)
+            {
+                return false;
+            }
             throw new RecordingException("Microphone stopped providing reliable audio timestamps for over one second of audio.");
         }
         return !ambiguous && !_waitingForMicrophoneTimestamp && _nextOutput >= written;

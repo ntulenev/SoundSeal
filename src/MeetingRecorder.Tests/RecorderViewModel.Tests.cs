@@ -73,8 +73,14 @@ public sealed partial class RecorderViewModelTests
             model.Display.Elapsed.Should().Be("00:01:05");
             model.Display.MicrophoneSignal.Should().Be("Signal detected");
             model.Display.ComputerLevel.Should().Be(0);
+            levels = new(0, 0.5f, microphoneRecovering: true);
+            timer.Pulse();
+            Assert.Equal("Recovering microphone…", model.Display.Status);
+            Assert.True(model.Display.CanPause);
+            Assert.Equal("Signal detected", model.Display.ComputerSignal);
             levels = new(0, 0.5f);
             timer.Pulse();
+            Assert.Equal("Recording", model.Display.Status);
             model.Display.ComputerSignal.Should().Be("Signal detected");
             model.Display.MicrophoneLevel.Should().Be(0);
             recorder.Setup(r => r.PauseAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).Callback(() => snapshot = new(RecorderState.Paused))

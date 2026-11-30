@@ -20,6 +20,7 @@ internal sealed class CaptureSession : ICaptureSession
     private readonly Lock _levelsLock = new();
     private float _micPeak, _outputPeak;
     private long _micUntil, _outputUntil;
+    private bool _microphoneRecovering;
     private CaptureInterval? _interval;
     private RecordingProblem? _problem;
     private bool _completed;
@@ -57,7 +58,7 @@ internal sealed class CaptureSession : ICaptureSession
             {
                 var now = _clock.Now.Ticks;
                 return new(now < _micUntil ? _micPeak : 0,
-                    now < _outputUntil ? _outputPeak : 0);
+                    now < _outputUntil ? _outputPeak : 0, _microphoneRecovering);
             }
         }
     }
@@ -73,7 +74,7 @@ internal sealed class CaptureSession : ICaptureSession
         }
 
         _interval = new CaptureInterval(_settings.MicrophoneId, _settings.OutputId, _clock, _open, _file, Update, Fail,
-            _capacity, _lifetime.Token, _logger);
+            _capacity, _lifetime.Token, _logger, continueWithoutMicrophone: _settings.Mode == RecordingMode.Meeting);
         return _interval.Started.WaitAsync(cancellationToken);
     }
 
@@ -89,6 +90,7 @@ internal sealed class CaptureSession : ICaptureSession
         lock (_levelsLock)
         {
             _micUntil = _outputUntil = 0;
+            _microphoneRecovering = false;
         }
     }
 
@@ -149,6 +151,7 @@ internal sealed class CaptureSession : ICaptureSession
             var now = _clock.Now.Ticks;
             Hold(peaks.Microphone.Value, now, ref _micPeak, ref _micUntil);
             Hold(peaks.Computer.Value, now, ref _outputPeak, ref _outputUntil);
+            _microphoneRecovering = peaks.MicrophoneRecovering;
         }
     }
 
