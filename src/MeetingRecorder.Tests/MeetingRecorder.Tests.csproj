@@ -6,6 +6,7 @@
     <NoWarn>$(NoWarn);IDE0058;IDE1006</NoWarn>
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MeetingRecorder\MeetingRecorder.csproj" />

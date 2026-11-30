@@ -36,9 +36,9 @@ internal sealed class WaveDestination : FileDestination
 
     internal void WriteHeader()
     {
-        ReadOnlySpan<byte> riffChunkId = "RIFF"u8;
-        ReadOnlySpan<byte> waveTypeAndFormatChunkId = "WAVEfmt "u8;
-        ReadOnlySpan<byte> dataChunkId = "data"u8;
+        var riffChunkId = "RIFF"u8;
+        var waveTypeAndFormatChunkId = "WAVEfmt "u8;
+        var dataChunkId = "data"u8;
         var dataBytes = (uint)(Frames.Value * BYTES_PER_FRAME);
 
         Span<byte> header = stackalloc byte[HEADER_BYTES];
