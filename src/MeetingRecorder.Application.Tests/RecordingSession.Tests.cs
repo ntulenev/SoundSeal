@@ -149,8 +149,10 @@ public sealed class RecordingSessionTests : IDisposable
             _recorder.Levels.Should().Be(new Levels(0.1f, 0.25f));
             await _recorder.StartAsync(_settings, cancellationToken);
             await _recorder.ResumeAsync(cancellationToken);
+            await _recorder.ClearAsync(cancellationToken);
             await _recorder.PauseAsync(cancellationToken);
             await _recorder.PauseAsync(cancellationToken);
+            await _recorder.ClearAsync(cancellationToken);
             await _recorder.StartAsync(_settings, cancellationToken);
             _factory.Verify(f => f.OpenAsync(_settings, It.Is<CancellationToken>(t => t.CanBeCanceled)), Times.Once);
             _session.Verify(s => s.BeginIntervalAsync(It.Is<CancellationToken>(t => t.CanBeCanceled)), Times.Once);

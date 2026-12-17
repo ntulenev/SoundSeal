@@ -227,6 +227,9 @@
                             <Button Content="Start recording" Style="{StaticResource Primary}" Click="OnStart" IsEnabled="{Binding CanStart}"/>
                             <Button Content="{Binding Display.PauseLabel}" Margin="8,0" Click="OnPause" IsEnabled="{Binding Display.CanFinish}"/>
                             <Button Content="Finish recording" Click="OnFinish" IsEnabled="{Binding Display.CanFinish}"/>
+                            <Button Content="Clear" Click="OnClear" Margin="8,0,0,0"
+                                    Visibility="{Binding Display.CanClear, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="Reset the timer and hide saved files. Recordings stay on disk."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

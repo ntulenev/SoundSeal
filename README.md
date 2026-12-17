@@ -45,16 +45,18 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 </details>
 
 <details>
-<summary>Saved recording</summary>
+<summary>Saved recording with the Clear button</summary>
 
-![A saved MP3 with its file path, Drag file handle and Copy link button](docs/screenshots/saved.png)
+![A saved MP3 with its file path, Drag file, Copy link and Clear beside Finish recording](docs/screenshots/saved.png)
 
 </details>
 
 <details>
-<summary>Recording saved in 15-minute parts</summary>
+<summary>Recording saved in 15-minute parts, before and after Clear</summary>
 
-![A list of 20 MP3 parts with a Drag all parts handle and a Copy link action on each row](docs/screenshots/parts.png)
+| Before Clear | After Clear |
+| --- | --- |
+| [![Five-hour recording with 20 saved MP3 parts and the Clear button](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Ready with the timer at 00:00:00, the same recording settings and no saved files listed](docs/screenshots/ready.png)](docs/screenshots/ready.png) |
 
 </details>
 
@@ -81,6 +83,7 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
 4. Click **Start recording**. The seal's glasses glow while recording is active, and a red dot appears beside **Recording**. Speak into the microphone, then check the other meter when someone on the call speaks. Each meter shows **Signal detected** or **Silent**. **Elapsed time** keeps counting during silence.
 5. Click **Pause** to leave a break out of the file. Both meters show **Paused** and the timer stops. Click **Resume** to continue recording to the same file.
 6. Click **Finish recording**. When the status changes to **Saved**, the window shows the duration and full file path. Drag the file into a file drop area, click **Copy link** to copy a `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
+7. To reset the display after saving, click **Clear** beside **Finish recording**. SoundSeal returns to **Ready**, resets the timer to `00:00:00` and hides the file path or **Saved files** list. All recordings stay on disk. The **Clear** button disappears when you use it or click **Start recording**.
 
 During a recording or pause, click **Compact view** to keep the timer, status and controls above your call window. Drag the timer to move the compact window. **Stop** pauses the current recording and **Start** resumes it. **Full view** restores your original window while the session continues. **Finish** immediately returns to the full window, where you can see the saved file or the list of parts.
 
@@ -165,7 +168,7 @@ SoundSeal follows the layer boundaries and build conventions used in DayScope at
 | --- | --- | --- |
 | `MeetingRecorder.Domain` | Recording values, timeline, state, device selections and publication outcomes | None |
 | `MeetingRecorder.Abstractions` | Recorder, capture session, clock, device catalog, PCM sink, recording store, folder and display timer contracts | Domain |
-| `MeetingRecorder.Application` | Serializes start, pause, resume and finish, reconciles capture failures with the final file outcome | Abstractions, Domain |
+| `MeetingRecorder.Application` | Serializes start, pause, resume, finish and clear commands and reconciles capture failures with the final file outcome | Abstractions, Domain |
 | `MeetingRecorder.Infrastructure` | Negotiates WASAPI formats, owns native buffers, aligns device clocks, resamples and mixes the two sources | Abstractions, Domain |
 | `MeetingRecorder.Storage` | Reserves temporary files, encodes MP3 with Windows Media Foundation and writes PCM WAV files, enumerates folders and opens File Explorer | Abstractions, Domain |
 | `MeetingRecorder` | WPF window, view models, clipboard, dispatcher timer and dependency injection | All five libraries |

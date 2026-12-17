@@ -86,6 +86,9 @@ public partial class MainWindow : Window
         RestoreFullView();
     }
 
+    private void OnClear(object sender, RoutedEventArgs e) =>
+        RunAsync(_model.ClearAsync, _lifetime.Token);
+
     private void OnCompactView(object sender, RoutedEventArgs e)
     {
         var anchor = CompactButton.PointToScreen(new Point(CompactButton.ActualWidth, 0));

@@ -173,6 +173,24 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     public Task FinishAsync(CancellationToken cancellationToken) =>
         FinishSessionAsync(Volatile.Read(ref _generation), _clock.Now, null, cancellationToken);
 
+    /// <inheritdoc/>
+    public async Task ClearAsync(CancellationToken cancellationToken)
+    {
+        var requested = _snapshot;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (ReferenceEquals(requested, _snapshot) && requested.State == RecorderState.Saved)
+            {
+                _snapshot = new(RecorderState.Ready);
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
     /// <summary>
     /// Waits for any active recording to finalize, then releases the command gate.
     /// </summary>

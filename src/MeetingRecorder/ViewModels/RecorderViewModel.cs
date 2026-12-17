@@ -247,6 +247,14 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     internal Task FinishAsync(CancellationToken cancellationToken) => ShowTransitionAsync(_recorder.FinishAsync(cancellationToken), cancellationToken);
 
+    /// <summary>Clears the saved result and file action feedback.</summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
+    internal Task ClearAsync(CancellationToken cancellationToken)
+    {
+        FileActionStatus = string.Empty;
+        return ShowTransitionAsync(_recorder.ClearAsync(cancellationToken), cancellationToken);
+    }
+
     /// <summary>
     /// Copies a link to the published recording and updates the clipboard status.
     /// </summary>
