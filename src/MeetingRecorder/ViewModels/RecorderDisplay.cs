@@ -37,6 +37,9 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     /// <summary>Whether the current session can be finalized.</summary>
     public bool CanFinish => CanPause || CanResume;
 
+    /// <summary>Whether the saved recording can be cleared from the window.</summary>
+    public bool CanClear => State == RecorderState.Saved;
+
     /// <summary>Caption for the shared pause and resume control.</summary>
     public string PauseLabel => CanResume || State == RecorderState.Resuming ? "Resume" : "Pause";
 

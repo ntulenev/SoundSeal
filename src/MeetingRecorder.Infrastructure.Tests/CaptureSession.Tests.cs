@@ -69,12 +69,19 @@ public sealed class CaptureSessionTests : IDisposable
             recorder.Elapsed.Value.Should().Be(TimeSpan.FromSeconds(10));
             opened.Should().Equal(settings.MicrophoneId!.Value, settings.OutputId!.Value,
                 settings.MicrophoneId!.Value, settings.OutputId!.Value);
-            var bytes = await File.ReadAllBytesAsync(recorder.Snapshot.Result!.Path!.Value, cancellationToken);
+            var path = recorder.Snapshot.Result!.Path!.Value;
+            var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
             bytes.Length.Should().Be(320044);
             bytes.Skip(44).Take(3000).Should().Contain(v => v != 0);
             bytes.Skip(3244).Take(156800).Should().OnlyContain(v => v == 0);
             bytes.Skip(160044).Take(3000).Should().Contain(v => v != 0);
             resumedOutput.Disposed.Should().BeTrue();
+
+            await recorder.ClearAsync(cancellationToken);
+            Assert.Equal(RecorderState.Ready, recorder.Snapshot.State);
+            Assert.Null(recorder.Snapshot.Result);
+            Assert.Equal(TimeSpan.Zero, recorder.Elapsed.Value);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(path, cancellationToken));
         });
 
     /// <summary>Startup failure releases acquired handles and removes empty output.</summary>

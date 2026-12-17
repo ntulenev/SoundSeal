@@ -37,4 +37,10 @@ public interface IRecorder
     /// <summary>Waits for the single owner to publish the recording result.</summary>
     /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     Task FinishAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Resets the saved result and elapsed time without changing any files.
+    /// </summary>
+    /// <param name="cancellationToken">Signals cancellation of the operation.</param>
+    Task ClearAsync(CancellationToken cancellationToken);
 }
