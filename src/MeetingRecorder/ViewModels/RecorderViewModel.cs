@@ -145,6 +145,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>Latest display values for this window.</summary>
     public RecorderDisplay Display => _display;
 
+    /// <summary>Changes only when the taskbar needs different artwork.</summary>
+    public string IconPath => Display.IconPath;
+
     /// <summary>
     /// Feedback from opening the recording folder, copying a link or dragging a
     /// recording.
@@ -426,22 +429,23 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         return RecorderDisplay.From(snapshot, _recorder.Elapsed, _recorder.Levels, notice);
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    private void OnTick(object? sender, EventArgs e) => Refresh(timerTick: true);
+
+    private void Refresh(bool timerTick = false)
     {
-        if (SetProperty(ref _display, ReadDisplay(), nameof(Display)))
+        var oldIcon = IconPath;
+        var changed = SetProperty(ref _display, ReadDisplay(), nameof(Display));
+        if (oldIcon != IconPath)
+        {
+            OnPropertyChanged(nameof(IconPath));
+        }
+
+        if (changed || !timerTick)
         {
             OnPropertyChanged(nameof(CanEdit));
             OnPropertyChanged(nameof(CanCheckSound));
             OnPropertyChanged(nameof(CanStart));
         }
-    }
-
-    private void Refresh()
-    {
-        _ = SetProperty(ref _display, ReadDisplay(), nameof(Display));
-        OnPropertyChanged(nameof(CanEdit));
-        OnPropertyChanged(nameof(CanCheckSound));
-        OnPropertyChanged(nameof(CanStart));
     }
 
     private readonly IRecorder _recorder;
