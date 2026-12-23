@@ -34,7 +34,7 @@ public sealed partial class RecorderViewModelTests
             DataObject? copied = null;
             var clipboard = new RecordingLinkClipboard(Clipboard.SetText, data => copied = data);
             using var model = new RecorderViewModel(recorder.Object, Mock.Of<IDeviceCatalog>(), timer,
-                new FolderLauncher(), clipboard, new TestLogger<RecorderViewModel>());
+                new FolderLauncher(), new RecordingStorageInfo(), clipboard, new TestLogger<RecorderViewModel>());
             Assert.Null(model.CreateDragData(null));
 
             void Show(RecorderState state, RecordingResult result)
