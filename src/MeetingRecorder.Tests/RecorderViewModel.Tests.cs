@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -274,7 +275,7 @@ public sealed partial class RecorderViewModelTests
         bitmap.Render(window);
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-        using var output = System.IO.File.Create(System.IO.Path.Combine(folder, name + ".png"));
+        using var output = File.Create(Path.Combine(folder, name + ".png"));
         encoder.Save(output);
     }
 
@@ -297,12 +298,13 @@ public sealed partial class RecorderViewModelTests
         catalog.Setup(c => c.ReadAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).ReturnsAsync(new Devices([microphone], [output, alternate]));
         var timer = new TestTimer();
         string? copied = null;
+        DataObject? filesCopied = null;
         var soundCheck = new Mock<ISoundCheck>(MockBehavior.Strict);
         var folders = new TestLauncher();
         using var services = new ServiceCollection().AddLogging().AddMeetingRecorderPresentation(@"C:\Logs")
             .AddSingleton<IFolderLauncher>(folders)
             .AddSingleton(soundCheck.Object)
-            .AddSingleton(new RecordingLinkClipboard(text => copied = text))
+            .AddSingleton(new RecordingLinkClipboard(text => copied = text, data => filesCopied = data))
             .AddSingleton(recorder.Object).AddSingleton(catalog.Object)
             .AddSingleton<IUiTimer>(timer).BuildServiceProvider();
         var window = services.GetRequiredService<MainWindow>();
@@ -349,12 +351,15 @@ public sealed partial class RecorderViewModelTests
             Assert.Equal(WindowState.Normal, window.WindowState);
             Assert.False(FindButton("Finish & save").IsVisible);
             Assert.False(FindButton("Pause").IsVisible);
-            foreach (var label in new[] { "Start recording", "Check sound", "Refresh devices" })
+            foreach (var label in new[] { "Start recording", "Check sound" })
             {
                 FindButton(label).IsVisible.Should().BeTrue();
             }
 
-            foreach (var control in Descendants(window).Where(c => c is ProgressBar or ComboBox))
+            Assert.True(window.RefreshButton.IsVisible);
+            Assert.Equal("Refresh devices", AutomationProperties.GetName(window.RefreshButton));
+            Assert.DoesNotContain(Descendants(window).OfType<ProgressBar>(), meter => meter.IsVisible);
+            foreach (var control in Descendants(window).OfType<ComboBox>())
             {
                 var bounds = control.TransformToAncestor(window).TransformBounds(
                     new Rect(control.RenderSize));
@@ -383,13 +388,17 @@ public sealed partial class RecorderViewModelTests
             splitRecording.IsChecked.Should().BeTrue();
             var format = (ComboBox)window.FindName("FormatSelector");
             Assert.Equal(RecordingFileFormat.Mp3, format.SelectedValue);
-            var title = Descendants(window).OfType<TextBlock>().Single(text => text.Text == "SoundSeal");
+            Assert.Contains(Descendants(window).OfType<TextBlock>(), text => text.Text == "SoundSeal");
             var version = (TextBlock)window.FindName("VersionLabel");
             var build = typeof(MainWindow).Assembly.GetName().Version!;
             version.Text.Should().MatchRegex($@"^Version {build.Major}\.{build.Minor}\.{build.Build}(?:-[0-9A-Za-z.-]+)?$");
-            version.IsVisible.Should().BeTrue();
-            version.TranslatePoint(new Point(), window).Y.Should().BeGreaterThanOrEqualTo(
-                title.TranslatePoint(new Point(0, title.ActualHeight), window).Y);
+            Assert.False(version.IsVisible);
+            window.AboutButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(version.IsVisible);
+            PressShortcut(window.CloseAbout, Key.R, handled: false);
+            SaveScreenshot(window, "shortcuts");
+            window.CloseAbout.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.False(version.IsVisible);
             window.Icon.Should().NotBeNull();
             var readyIcon = window.Icon;
             var cup = Assert.IsType<System.Windows.Shapes.Ellipse>(window.Seal.Template.FindName("Cup", window.Seal));
@@ -413,15 +422,17 @@ public sealed partial class RecorderViewModelTests
             modes.SelectedIndex = 2;
             model.CanStart.Should().BeFalse();
             model.Display.Detail.Should().Contain("Microphone unavailable");
+            Assert.True(model.MissingMicrophone);
+            Assert.Equal("Choose a microphone", model.Display.Status);
             model.Microphone = microphone;
             model.Display.Detail.Should().BeEmpty();
             model.CanStart.Should().BeTrue();
             model.UsesOutput.Should().BeFalse();
             SaveScreenshot(window, "dictaphone");
             modes.SelectedIndex = 0;
-            var clear = FindButton("Clear");
+            var clear = FindButton("Back to setup");
             Assert.False(clear.IsVisible);
-            var copy = FindButton("Copy link");
+            var copy = window.CopySingle;
             copy.IsVisible.Should().BeFalse();
             model.SplitRecording = false;
             model.Folder = @"C:\Team meetings #1";
@@ -433,10 +444,10 @@ public sealed partial class RecorderViewModelTests
             copy.IsVisible.Should().BeTrue();
             Assert.True(clear.IsVisible);
             Assert.Equal(copy.ActualHeight, clear.ActualHeight);
-            Assert.Equal(copy.ActualWidth, clear.ActualWidth);
+            Assert.Equal("Copy file", copy.Content);
             Assert.Equal(window.OpenResultFolder.ActualHeight, clear.ActualHeight);
             Assert.False(format.IsVisible);
-            Assert.True(modes.IsVisible);
+            Assert.False(modes.IsVisible);
             Assert.Equal(saved.Path!.Name, window.SavedName.Text);
             Assert.Equal(model.Folder, window.SavedLocation.Text);
             var single = saved;
@@ -469,12 +480,12 @@ public sealed partial class RecorderViewModelTests
             Assert.True(window.AllPartsHandle.IsVisible);
             Assert.False(window.SingleFileHandle.IsVisible);
             Assert.Equal(10, list.Items.Count);
-            Assert.Equal(new SavedPart(10, parts[9].Path!), list.Items[^1]);
+            Assert.Equal(new SavedPart(10, parts[9].Path!, TimeSpan.FromMinutes(135), TimeSpan.FromMinutes(15)), list.Items[^1]);
             Assert.True(clear.IsVisible);
             Assert.True(window.SettingsButton.IsVisible);
             Assert.False(modes.IsVisible);
             Assert.False(format.IsVisible);
-            Assert.True(list.ActualHeight > 245);
+            Assert.True(list.ActualHeight >= 5 * 43);
             Assert.Equal(clear.ActualHeight, window.AllPartsHandle.ActualHeight);
             SaveScreenshot(window, "parts");
             var toolbarPosition = clear.TranslatePoint(new Point(), window);
@@ -485,7 +496,7 @@ public sealed partial class RecorderViewModelTests
             Assert.Equal(list.Items[^1], tenth.DataContext);
             var copyTenth = Assert.IsType<Button>(FindVisualButton(tenth));
             Assert.Equal(clear.ActualHeight, copyTenth.ActualHeight);
-            copyTenth.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            SelectFileAction(copyTenth, "Copy file link");
             Assert.EndsWith("Part-0010.mp3", copied, StringComparison.Ordinal);
             window.SettingsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             window.UpdateLayout();
@@ -512,10 +523,23 @@ public sealed partial class RecorderViewModelTests
             var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(list.Items.Count - 1);
             var lastCopy = FindVisualButton(item);
             Assert.NotNull(lastCopy);
-            lastCopy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            SelectFileAction(lastCopy, "Copy file link");
             Assert.EndsWith("Part-0020.mp3", copied, StringComparison.Ordinal);
             model.CopyRecordingLink(new RecordingFile(@"C:\Recordings\other.wav"));
             Assert.EndsWith("Part-0020.mp3", copied, StringComparison.Ordinal);
+            var paths = new[] { Path.GetTempFileName(), Path.GetTempFileName() };
+            using (File.OpenHandle(paths[0], options: FileOptions.DeleteOnClose))
+            using (File.OpenHandle(paths[1], options: FileOptions.DeleteOnClose))
+            {
+                saved = RecordingResult.CombineParts([.. paths.Select(name => new RecordingResult(name, 100, null, true))], null);
+                timer.Pulse();
+                window.UpdateLayout();
+                list.SelectedIndex = 1;
+                PressShortcut(list, Key.C);
+                Assert.Equal([paths[1]], filesCopied!.GetFileDropList().Cast<string>());
+                window.CopyAll.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Assert.Equal(paths, filesCopied!.GetFileDropList().Cast<string>());
+            }
             clear.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             timer.Pulse();
             window.UpdateLayout();
@@ -530,6 +554,15 @@ public sealed partial class RecorderViewModelTests
             Assert.True(modes.IsVisible);
             Assert.False(window.SettingsButton.IsVisible);
             SaveScreenshot(window, "ready");
+            PressShortcut(window.FolderField, Key.C, handled: false);
+            PressShortcut(window.FolderField, Key.R, handled: false);
+            model.Folder = "meetings";
+            Assert.False(window.StartButton.IsEnabled);
+            Assert.Equal("Choose a recording folder", model.Display.Status);
+            Assert.False(string.IsNullOrEmpty(model.FolderHint));
+            SaveScreenshot(window, "folder-error");
+            model.Folder = @"C:\Recordings";
+            Assert.Equal("Ready", model.Display.Status);
 
             saved = single;
             state = RecorderState.Saved;
@@ -537,7 +570,9 @@ public sealed partial class RecorderViewModelTests
             timer.Pulse();
             Assert.True(window.SingleFileHandle.IsVisible && window.SingleFileHandle.IsEnabled);
             Assert.False(window.AllPartsHandle.IsVisible);
-            copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            SelectFileAction(window.SingleOptions, "Copy path");
+            Assert.Equal(single.Path!.Value, copied);
+            SelectFileAction(window.SingleOptions, "Copy file link");
             copied.Should().Be("file:///C:/Team%20meetings%20%231/Meeting-2026-11-21_10-00-00.mp3");
             model.FileActionStatus.Should().Be("Link copied.");
             window.SettingsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -567,17 +602,36 @@ public sealed partial class RecorderViewModelTests
             recorder.Setup(r => r.ResumeAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).Callback(() => state = RecorderState.Recording)
                 .Returns(Task.CompletedTask);
             Assert.True(model.Display.CanClear);
-            FindButton("Start recording").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            window.UpdateLayout();
+            var startButton = window.StartButton;
+            var center = startButton.TranslatePoint(new Point(startButton.ActualWidth / 2, startButton.ActualHeight / 2), window);
+            PressShortcut(startButton, Key.R);
             Assert.False(clear.IsVisible);
             window.Title.Should().Contain("Recording");
             Assert.False(format.IsEnabled);
             SaveScreenshot(window, "recording");
+            var afterStart = (DependencyObject)window.InputHitTest(center);
+            Assert.True(window.PauseButton.IsAncestorOf(afterStart));
+            Assert.False(window.FinishButton.IsAncestorOf(afterStart));
             window.Height = window.MinHeight;
             var recordingLogo = model.Display.IconPath;
             Assert.NotEqual(idleLogo, recordingLogo);
             Assert.Equal("SoundSeal · Recording", tray.Status);
             Assert.True(cup.IsVisible && bars.IsVisible && !pause.IsVisible);
-            Assert.Equal(SystemParameters.ClientAreaAnimation, centerBar.HasAnimatedProperties);
+            var activeHeight = centerBar.Height;
+            recorder.SetupGet(r => r.Levels).Returns(default(Levels));
+            timer.Pulse();
+            Assert.Equal(SystemParameters.ClientAreaAnimation, centerBar.Height < activeHeight);
+            recorder.SetupGet(r => r.Elapsed).Returns(TimeSpan.FromSeconds(53));
+            timer.Pulse();
+            Assert.Equal("SoundSeal · Recording · No signal", tray.Status);
+            SaveScreenshot(window, "no-signal");
+            recorder.SetupGet(r => r.Elapsed).Returns(() => state is RecorderState.Recording or RecorderState.Paused
+                ? TimeSpan.FromSeconds(54) : TimeSpan.Zero);
+            recorder.SetupGet(r => r.Levels).Returns(new Levels(0.14f, 0.25f));
+            timer.Pulse();
+            Assert.Equal(activeHeight, centerBar.Height);
+            Assert.Equal("SoundSeal · Recording", tray.Status);
             var recordingIcon = window.Icon;
             Assert.NotNull(recordingIcon);
             Assert.NotSame(readyIcon, recordingIcon);
@@ -587,11 +641,6 @@ public sealed partial class RecorderViewModelTests
             copy.IsVisible.Should().BeFalse();
             FindButton("Pause").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(cup.IsVisible && !bars.IsVisible && pause.IsVisible);
-            // WPF removes the storyboard on the next animation tick.
-            for (var frame = 0; frame < 20 && centerBar.HasAnimatedProperties; frame++)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken);
-            }
             Assert.False(centerBar.HasAnimatedProperties);
             Assert.NotNull(window.Icon);
             Assert.NotSame(recordingIcon, window.Icon);
@@ -657,12 +706,23 @@ public sealed partial class RecorderViewModelTests
             dialog.CaptureButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Equal("Signal detected", dialog.MicrophoneSignal.Text);
+            Assert.Contains("Checking sound", dialog.Status.Text, StringComparison.Ordinal);
             Assert.False(dialog.ListenButton.IsEnabled);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            dialog.ListenButton.IsEnabledChanged += (_, change) =>
+            {
+                if (change.NewValue is true)
+                {
+                    ready.TrySetResult();
+                }
+            };
             captured.SetResult(sample);
+            await ready.Task.WaitAsync(cancellationToken);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.True(dialog.ListenButton.IsEnabled);
             Assert.True(dialog.ListenButton.IsDefault);
             Assert.False(dialog.CaptureButton.IsDefault);
+            Assert.Equal("All selected sources have a signal.", dialog.Instructions.Text);
             SaveScreenshot(dialog, "sound-check");
             dialog.ListenButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.False(dialog.CaptureButton.IsEnabled);
@@ -674,6 +734,16 @@ public sealed partial class RecorderViewModelTests
         }
         await modal.Task.WaitAsync(cancellationToken);
         check.VerifyAll();
+    }
+
+    private static void SelectFileAction(Button button, string name)
+    {
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var menu = button.ContextMenu;
+        Assert.True(menu.IsOpen);
+        var action = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, name));
+        action.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.IsOpen = false;
     }
 
     private static Button? FindVisualButton(DependencyObject root)

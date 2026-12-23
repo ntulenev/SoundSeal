@@ -26,14 +26,14 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Computer audio — playback only</summary>
 
-![Computer audio mode showing just the playback device and its meter](docs/screenshots/computer-audio.png)
+![Computer audio mode showing only the selected playback device](docs/screenshots/computer-audio.png)
 
 </details>
 
 <details>
 <summary>Dictaphone — microphone only</summary>
 
-![Dictaphone mode showing just the microphone and its meter](docs/screenshots/dictaphone.png)
+![Dictaphone mode showing only the selected microphone](docs/screenshots/dictaphone.png)
 
 </details>
 
@@ -47,23 +47,32 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Compact view during a meeting</summary>
 
-![Always-on-top recorder with the timer, recording status, Pause, Finish & save and Full view](docs/screenshots/compact.png)
+![Always-on-top recorder with the timer, separate live microphone and computer meters, Finish & save, Pause and Full view](docs/screenshots/compact.png)
 
 </details>
 
 <details>
-<summary>Saved recording with the Clear button</summary>
+<summary>Saved recording and split sessions</summary>
 
-![Saved MP3 with the folder above the filename and buttons for dragging, copying a link and clearing the result](docs/screenshots/saved.png)
-
-</details>
-
-<details>
-<summary>Recording saved in 15-minute parts, before and after Clear</summary>
-
-| Before Clear | After Clear |
+| One file | Ten parts |
 | --- | --- |
-| [![Ten numbered MP3 parts in a scrolling list with Drag all parts, Open folder and Clear above it](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Ready with the timer at 00:00:00, the same recording settings and no saved files listed](docs/screenshots/ready.png)](docs/screenshots/ready.png) |
+| [![Saved MP3, Copy file, more actions and Back to setup](docs/screenshots/saved.png)](docs/screenshots/saved.png) | [![Ten MP3 parts in a scrolling timeline with individual durations, Copy all files and Open folder](docs/screenshots/parts.png)](docs/screenshots/parts.png) |
+
+</details>
+
+<details>
+<summary>Recording without a signal</summary>
+
+![SoundSeal still recording after 15 seconds of silence on both selected devices](docs/screenshots/no-signal.png)
+
+</details>
+
+<details>
+<summary>Folder validation and keyboard shortcuts</summary>
+
+| Invalid destination | About SoundSeal |
+| --- | --- |
+| [![A blocked start with instructions beside the recording folder](docs/screenshots/folder-error.png)](docs/screenshots/folder-error.png) | [![About SoundSeal showing the application version and keyboard shortcuts](docs/screenshots/shortcuts.png)](docs/screenshots/shortcuts.png) |
 
 </details>
 
@@ -84,19 +93,19 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
 
 1. Choose **Meeting** for microphone and playback, **Computer audio** for playback only, or **Dictaphone** for microphone only. SoundSeal opens only the devices needed for that mode. Filenames begin with `Meeting-`, `Audio-` or `Dictaphone-`.
    Choose the microphone or playback device required for your mode. For a meeting, select the headphones or speakers you use to hear the other participants. SoundSeal initially selects the Windows defaults and keeps your selected devices for the entire recording, including pauses.
-   Before recording, click **Check sound** and then **Start check**. In Meeting and Computer audio modes, a short tone plays on the selected output to test loopback. In Meeting and Dictaphone modes, speak for five seconds to test your microphone. Each source shows its peak level and whether a signal was detected. Click **Listen to sample** to hear the captured mix. Dictaphone plays the sample on the Windows default output. **Check again** repeats the test. Closing the dialog releases the devices and discards the sample, which is held only in memory.
+   Before recording, click **Check sound** and then **Start check**. In Meeting and Computer audio modes, a short tone plays on the selected output to test loopback. In Meeting and Dictaphone modes, speak for five seconds to test your microphone. A countdown shows the remaining time. Each source shows its peak level and whether a signal was detected. If a source is silent, check the device shown in the result and retry. Click **Listen to sample** to hear the captured mix. Dictaphone plays the sample on the Windows default output. **Check again** repeats the test. Closing the dialog releases the devices and discards the sample, which is held only in memory.
 2. Choose **File format**. The default is **MP3 (48 kbit/s)** for speech. Choose **WAV (PCM)** for uncompressed audio. Both formats work in all three recording modes. The selection applies to the whole recording, including pauses and all its parts.
 3. Check **Recording folder**. The default is `%LOCALAPPDATA%\MeetingRecorder\Recordings`. Enter a path or click **Browse…** to choose a folder. In the full window, **Open folder** is available from startup and opens the recording folder in File Explorer. SoundSeal creates the selected folder the first time you open it or start a recording.
-4. Click **Start recording** beside the timer. The seal’s earcup turns red. The three white bars move while recording is active if Windows animations are enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. The timer keeps counting during silence.
+4. Click **Start recording** beside the timer. The seal’s earcup turns red. With Windows animations enabled, the earcup bars follow the microphone, the louder of the two sources and the computer audio level. The timer shows captured time. The session summary estimates the total size and shows the current part position when splitting is enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. If all selected sources stay silent for 15 seconds, a warning appears in both views. Recording continues and the warning clears when a signal returns.
 5. Click **Pause** to leave a break out of the file. The earcup shows an amber pause symbol and the timer stops. Click **Resume** to continue the same recording.
-6. Click **Finish & save**. The saved folder appears above the filename or numbered list of parts. Hover over a filename for its full path. Drag a file into a drop area, click **Copy link** to copy its `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
-7. Click **Clear** to reset the timer and return to **Ready**. All recordings stay on disk. To set up the next session while keeping the results available, click **Recording settings** and then **Back to files**. **Open folder** opens the destination you are editing in settings and the saved recording’s location in the file view.
+6. Click **Finish & save**. The saved files appear below the timer. Click **Copy file** to paste a recording into an app that accepts files. Use **Copy all files** for a split session. Select **…** for the full filename, **Copy path** or **Copy file link**. Click **Open folder** to find the files in Explorer. If you close SoundSeal while recording, choose **Finish and exit** to save or **Return to recorder** to continue.
+7. Click **New recording** to start with the settings shown below the files, or **Back to setup** to reset the timer and hide the results. All recordings stay on disk. To change the next session’s settings while keeping the files visible on return, choose **Recording settings** and then **Back to files**. **Open folder** follows the edited destination in setup and the original location in the results view.
 
-During a recording or pause, click **Compact view** to keep the timer, status and controls above your call window. Drag the timer to move the compact window. **Pause** and **Resume** work the same way in both views. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
+During a recording or pause, click **Compact view** to keep the timer, status, active source meters and controls above your call window. Drag the timer to move the compact window. **Pause** and **Resume** work the same way in both views. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
 
 The Windows taskbar and system tray icons show the same earcup colors as the recorder. Hover over the tray icon to read the current status. Click it to bring SoundSeal forward, including when minimized. Closing SoundSeal removes the tray icon.
 
-**Save in 15-minute parts** is selected by default in all recording modes. SoundSeal saves a separate file in the selected format after every 15 minutes of captured audio. Pauses stop the part clock. Finishing saves the remaining audio, and the result list shows the parts in order with a **Copy link** action on each row. Files in one session share a name prefix and use suffixes such as `Part-0001.mp3` and `Part-0002.mp3`.
+**Save in 15-minute parts** is selected by default in all recording modes. SoundSeal saves a separate file in the selected format after every 15 minutes of captured audio. Pauses stop the part clock. Finishing saves the remaining audio, and the result list shows each part’s time range and duration based on captured frames. The last part can be shorter than 15 minutes. Hover over a row to see its full path. Files in one session share a name prefix and use suffixes such as `Part-0001.mp3` and `Part-0002.mp3`.
 
 Completed parts can be opened while recording continues. SoundSeal finalizes and closes each part before publishing the final name. After an abrupt shutdown, completed parts remain in the recording folder. The open part can remain as a `.partial` file. To save the whole recording as one file, clear **Save in 15-minute parts** before starting.
 
@@ -111,9 +120,23 @@ Filenames include the start time, for example `Meeting-2026-11-21_14-35-08.mp3`.
 
 ## Transcribe and summarize
 
-After finishing, drag the file path or **Drag file** from SoundSeal into your transcription tool’s upload area. For a split meeting, drag **Drag all parts** to pass every saved file in part-number order in one gesture, or drag a part by its filename to upload it individually. The destination must accept file drops and support multiple files for a batch. You can also drop the files into a File Explorer folder to copy them. The original recordings stay in the recording folder.
+Drag the saved file or a part’s time range into your transcription tool’s upload area. For a split meeting, use **Drag all** to pass every published file in part-number order. Unfinished files are excluded. The destination must accept file drops and support multiple files for a batch. You can also drop the files into a File Explorer folder to copy them. The original recordings stay in the recording folder.
 
-If your tool uses a file picker, click **Open folder** in SoundSeal to locate the recordings, then select the same audio files in the tool’s upload dialog. For a split meeting, ask the AI to summarize the combined transcript and list decisions, action items and open questions. **Copy link** copies a local file URI suitable for an application with access to that folder. Use the audio file upload option for a web service.
+If your tool uses a file picker, click **Open folder** in SoundSeal to locate the recordings, then select the same audio files in the tool’s upload dialog. For a split meeting, ask the AI to summarize the combined transcript and list decisions, action items and open questions. **Copy file link** copies a local `file://` URI that requires access to the same folder. Use the audio file upload option for a web service.
+
+## Keyboard shortcuts
+
+Use the **ⓘ** button in the title bar to find the version and shortcut list. Shortcuts work while SoundSeal has focus. Text fields keep their editing shortcuts.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+R | Start a recording when the devices and folder are ready |
+| Ctrl+P | Pause or resume |
+| Ctrl+Shift+S | Finish and save |
+| Ctrl+M | Switch between the full and compact views during recording or pause |
+| Ctrl+O | Open the current folder |
+| Ctrl+C | Copy the selected part or the single saved file |
+| Ctrl+L | Open the error log folder |
 
 ## Troubleshooting
 
@@ -121,10 +144,12 @@ Press **Ctrl+L** in SoundSeal to open the error log folder in File Explorer. The
 
 SoundSeal writes local error diagnostics to `%LOCALAPPDATA%\MeetingRecorder\Logs\errors-YYYYMMDD.jsonl`. Open the file for the day of the failure and find the matching time. Each line is one JSON event. Use `RecordingId` to follow the same recording from the capture error to its saved or recoverable file. Capture errors include device IDs, recording settings, elapsed interval time, queue usage and exception details. The journal contains only errors and critical failures. Files roll daily or at 5 MiB, with up to 14 files retained.
 
-When reporting a recording issue, include the version shown below **SoundSeal** in the window header and the names of the selected devices.
+When reporting a recording issue, include the version shown in **About SoundSeal** and the names of the selected devices.
 
 | What you see or hear | What to check |
 | --- | --- |
+| **Choose a recording folder** | Enter a full Windows path, or select a destination with **Browse…**. |
+| **Low disk space** | Finish soon and check available space. SoundSeal checks local drive letters in the background every 30 seconds during recording and pause, and warns below 100 MB. Network destinations do not have this warning. |
 | **Microphone** stays **Silent** while you speak | Check the selected input, the microphone's hardware mute switch, and the Windows input level. In Windows microphone privacy settings, allow desktop apps to access the microphone. |
 | **Recovering microphone…** appears during a meeting | Recording continues, including computer audio. After one second without reliably timed microphone audio, SoundSeal shows this status in both views. Gaps in the microphone track are silent. The status returns to **Recording** when microphone timing recovers. |
 | **Computer audio** stays **Silent** while someone else speaks | Check that the calling app uses the playback device selected in SoundSeal. WASAPI loopback captures the shared mix on that device, including browser audio and notifications. Protected content and apps using exclusive mode may be unavailable for capture. |

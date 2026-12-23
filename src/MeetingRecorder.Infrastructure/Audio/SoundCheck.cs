@@ -115,11 +115,10 @@ internal sealed class SoundCheck : ISoundCheck
             }
         }
 
-        internal byte[] Bytes { get; } = new byte[SAMPLE_DURATION_SECONDS * RecordingFormat.SampleRate * sizeof(short)];
+        internal byte[] Bytes { get; } = new byte[RecordingFormat.SoundCheckSeconds * RecordingFormat.SampleRate * sizeof(short)];
 
         internal TaskCompletionSource Filled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        private const int SAMPLE_DURATION_SECONDS = 5;
         private int _length;
     }
 

@@ -36,6 +36,7 @@ public sealed partial class RecorderViewModelTests
         var recorder = ReadyRecorder();
         recorder.SetupGet(r => r.Snapshot).Returns(() => TestSnapshot(state, saved));
         recorder.SetupGet(r => r.Elapsed).Returns(() => elapsed);
+        recorder.SetupGet(r => r.Levels).Returns(new Levels(0.12f, 0.035f));
         recorder.Setup(r => r.PauseAsync(It.Is<CancellationToken>(t => t.CanBeCanceled)))
             .Callback(() => state = RecorderState.Paused).Returns(Task.CompletedTask);
         recorder.Setup(r => r.ResumeAsync(It.Is<CancellationToken>(t => t.CanBeCanceled)))
@@ -91,20 +92,23 @@ public sealed partial class RecorderViewModelTests
             var openFolder = Button("Open folder");
             PressLogShortcut(openFolder);
             folders.Verify(f => f.OpenDestination(logFolder), Times.Once);
-            Click("Open folder");
+            PressShortcut(openFolder, Key.O);
             folders.Verify(f => f.OpenDestination(new RecordingFolder(model.Folder)), Times.Once);
             Assert.False(window.CompactButton.IsVisible);
             state = RecorderState.Recording;
             timer.Pulse();
             Click("Open folder");
-            Click("Compact view");
+            PressShortcut(window.CompactButton, Key.M);
+            window.UpdateLayout();
             Assert.True(window.Topmost);
             Assert.Equal(WindowState.Normal, window.WindowState);
             Assert.True(window.ActualWidth < 400 && window.ActualHeight < 130);
             Assert.False(window.RecorderSurface.IsVisible);
             PressLogShortcut(Button("Full view"));
             folders.Verify(f => f.OpenDestination(logFolder), Times.Exactly(2));
-            Assert.Equal(["Full view", "Pause", "Finish & save"], controls.Where(b => b.IsVisible).Select(b => b.Content));
+            Assert.Equal(["Full view", "Finish & save", "Pause"], controls.Where(b => b.IsVisible).Select(b => b.Content));
+            Assert.True(window.CompactMicrophone.Value > window.CompactOutput.Value);
+            Assert.True(window.CompactOutput.Value > 0);
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "00:00:38");
             if (!maximized)
             {
@@ -115,7 +119,10 @@ public sealed partial class RecorderViewModelTests
             timer.Pulse();
             Assert.Same(icon, window.Icon);
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "00:00:40");
-            Click("Pause");
+            PressShortcut(Button("Pause"), Key.P);
+            window.UpdateLayout();
+            Assert.Equal(0, window.CompactMicrophone.Value);
+            Assert.Equal(0, window.CompactOutput.Value);
             Assert.Equal(RecorderState.Paused, state);
             Assert.False(openFolder.IsVisible);
             Click("Full view");
@@ -149,7 +156,8 @@ public sealed partial class RecorderViewModelTests
             state = maximized ? RecorderState.Paused : RecorderState.Recording;
             timer.Pulse();
             Click("Compact view");
-            Click("Finish & save");
+            PressShortcut(Button("Finish & save"), Key.S, shift: true);
+            window.UpdateLayout();
             Assert.Equal(RecorderState.Saving, model.Display.State);
             Assert.False(window.Topmost);
             Assert.True(window.RecorderSurface.IsVisible);
@@ -175,19 +183,22 @@ public sealed partial class RecorderViewModelTests
         }
     }
 
-    private static void PressLogShortcut(UIElement source)
+    private static void PressLogShortcut(UIElement source) => PressShortcut(source, Key.L);
+
+    private static void PressShortcut(UIElement source, Key letter, bool shift = false, bool handled = true)
     {
-        var keyboard = new ShortcutKeyboard(InputManager.Current);
-        var key = new KeyEventArgs(keyboard, PresentationSource.FromVisual(source), Environment.TickCount, Key.L)
+        var keyboard = new ShortcutKeyboard(InputManager.Current, shift);
+        var key = new KeyEventArgs(keyboard, PresentationSource.FromVisual(source), Environment.TickCount, letter)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent
         };
         source.RaiseEvent(key);
-        Assert.True(key.Handled);
+        Assert.Equal(handled, key.Handled);
     }
 
-    private sealed class ShortcutKeyboard(InputManager manager) : KeyboardDevice(manager)
+    private sealed class ShortcutKeyboard(InputManager manager, bool shift) : KeyboardDevice(manager)
     {
-        protected override KeyStates GetKeyStatesFromSystem(Key key) => key == Key.LeftCtrl ? KeyStates.Down : KeyStates.None;
+        protected override KeyStates GetKeyStatesFromSystem(Key key) =>
+            key == Key.LeftCtrl || (shift && key == Key.LeftShift) ? KeyStates.Down : KeyStates.None;
     }
 }

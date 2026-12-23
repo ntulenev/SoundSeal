@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 using MeetingRecorder.Abstractions;
@@ -75,6 +77,15 @@ public partial class MainWindow : Window
     }
 
     private void OnSettings(object sender, RoutedEventArgs e) => _model.ToggleSettings();
+
+    private void OnTransportDown(object sender, MouseButtonEventArgs e)
+    {
+        // The second press may land on a different button after the layout changes.
+        if (e.ClickCount > 1)
+        {
+            e.Handled = true;
+        }
+    }
 
     private void OnStart(object sender, RoutedEventArgs e) =>
         RunAsync(_model.StartAsync, _lifetime.Token);
@@ -161,6 +172,11 @@ public partial class MainWindow : Window
     private void OnFileDragDown(object sender, MouseButtonEventArgs e)
     {
         var handle = (FrameworkElement)sender;
+        if (handle.DataContext is SavedPart part)
+        {
+            SavedParts.SelectedItem = part;
+            _ = SavedParts.Focus();
+        }
         _dragOrigin = e.GetPosition(handle);
         e.Handled = handle.CaptureMouse();
     }
@@ -197,16 +213,62 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void OnCopyLink(object sender, RoutedEventArgs e)
+    private void OnCopyAll(object sender, RoutedEventArgs e) => _model.CopyFiles(null);
+
+    private RecordingFile? FileFor(object sender)
     {
         if (sender is FrameworkElement { DataContext: SavedPart part })
         {
-            _model.CopyRecordingLink(part.File);
+            SavedParts.SelectedItem = part;
+            return part.File;
         }
-        else
+        return _model.Display is { ShowSingleFile: true, CanCopyLink: true } result ? result.File : null;
+    }
+
+    private void OnCopyFile(object sender, RoutedEventArgs e)
+    {
+        if (FileFor(sender) is { } file)
         {
-            _model.CopyRecordingLink();
+            _model.CopyFiles(file);
         }
+    }
+
+    private void OnCopyLink(object sender, RoutedEventArgs e)
+    {
+        if (FileFor(sender) is { } file)
+        {
+            _model.CopyRecordingLink(file);
+        }
+    }
+
+    private void OnCopyPath(object sender, RoutedEventArgs e)
+    {
+        if (FileFor(sender) is { } file)
+        {
+            _model.CopyPath(file);
+        }
+    }
+
+    private void OnFileOptions(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var menu = button.ContextMenu;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
+    private void OnFileMenuOpened(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        var button = (Button)menu.PlacementTarget;
+        menu.DataContext = button.DataContext;
+        ((MenuItem)menu.Items[0]).Header = FileFor(button)?.Name;
+    }
+
+    private void OnFileMenuClosed(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        menu.ClearValue(ContextMenu.PlacementTargetProperty);
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -250,6 +312,7 @@ public partial class MainWindow : Window
 
     private void ShowPanel(bool folder)
     {
+        AboutPanel.Visibility = Visibility.Collapsed;
         RecorderSurface.IsEnabled = false;
         Overlay.Visibility = Visibility.Visible;
         FolderPanel.Visibility = folder ? Visibility.Visible : Visibility.Collapsed;
@@ -265,12 +328,63 @@ public partial class MainWindow : Window
 
     private void OnCancel(object sender, RoutedEventArgs e) => HidePanel();
 
+    private void OnAbout(object sender, RoutedEventArgs e)
+    {
+        RecorderSurface.IsEnabled = false;
+        Overlay.Visibility = Visibility.Visible;
+        FolderPanel.Visibility = ExitPanel.Visibility = Visibility.Collapsed;
+        AboutPanel.Visibility = Visibility.Visible;
+        _ = CloseAbout.Focus();
+    }
+
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Overlay.IsVisible)
+        if (Overlay.IsVisible)
         {
-            HidePanel();
+            if (e.Key == Key.Escape)
+            {
+                HidePanel();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.OriginalSource is TextBoxBase or ComboBox { IsDropDownOpen: true })
+        {
+            return;
+        }
+
+        var display = _model.Display;
+        Action? action = (e.KeyboardDevice.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.R) when _model.CanStart => () => OnStart(sender, e),
+            (ModifierKeys.Control, Key.P) when display.CanFinish => () => OnPause(sender, e),
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.S) when display.CanFinish => () => OnFinish(sender, e),
+            (ModifierKeys.Control, Key.M) when display.CanFinish => _fullBounds is null
+                ? () => OnCompactView(sender, e) : RestoreFullView,
+            (ModifierKeys.Control, Key.O) => _model.OpenFolder,
+            (ModifierKeys.Control, Key.C) when _model.ShowResults => CopySelection,
+            _ => null
+        };
+        if (action is not null)
+        {
             e.Handled = true;
+            if (!e.IsRepeat)
+            {
+                action();
+            }
+        }
+    }
+
+    private void CopySelection()
+    {
+        if (_model.Display.ShowParts && SavedParts.SelectedItem is SavedPart part)
+        {
+            _model.CopyFiles(part.File);
+        }
+        else if (_model.Display is { ShowSingleFile: true, CanCopyLink: true, File: { } file })
+        {
+            _model.CopyFiles(file);
         }
     }
 

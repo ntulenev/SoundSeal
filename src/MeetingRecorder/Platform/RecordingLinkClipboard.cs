@@ -1,20 +1,40 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 
 using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.Platform;
 
-/// <summary>Copies a local or network recording path as an escaped file URI.</summary>
+/// <summary>Writes Windows file lists, paths and escaped recording links.</summary>
 internal sealed class RecordingLinkClipboard
 {
     /// <summary>Creates a clipboard writer for escaped file links.</summary>
     /// <param name="setText">The action that writes text to the clipboard.</param>
     internal RecordingLinkClipboard(Action<string> setText)
+        : this(setText, data => Clipboard.SetDataObject(data, copy: true))
+    { }
+
+    /// <summary>Connects both text and file clipboard writers.</summary>
+    /// <param name="setText">Writes links and paths.</param>
+    /// <param name="setFiles">Writes a Windows file drop list.</param>
+    internal RecordingLinkClipboard(Action<string> setText, Action<DataObject> setFiles)
     {
         ArgumentNullException.ThrowIfNull(setText);
+        ArgumentNullException.ThrowIfNull(setFiles);
         _setText = setText;
+        _setFiles = setFiles;
     }
+
+    /// <summary>Places published audio files on the clipboard for pasting.</summary>
+    /// <param name="files">The same ordered payload used by drag and drop.</param>
+    internal void CopyFiles(DataObject files) =>
+        Write(() => _setFiles(files), "Could not access the clipboard. Try copying the files again.");
+
+    /// <summary>Copies an unescaped Windows path as text.</summary>
+    /// <param name="file">The published recording.</param>
+    internal void CopyPath(RecordingFile file) =>
+        Write(() => _setText(file.Value), "Could not access the clipboard. Try copying the path again.");
 
     /// <summary>Writes the published recording as an absolute file URI.</summary>
     /// <param name="file">The published recording file.</param>
@@ -37,13 +57,18 @@ internal sealed class RecordingLinkClipboard
             throw new RecordingException("Could not create a file link for this recording path.");
         }
 
+        Write(() => _setText(uri.AbsoluteUri), "Could not access the clipboard. Try copying the link again.");
+    }
+
+    private static void Write(Action write, string failure)
+    {
         try
         {
-            _setText(uri.AbsoluteUri);
+            write();
         }
         catch (ExternalException ex)
         {
-            throw new RecordingException("Could not access the clipboard. Try copying the link again.", ex);
+            throw new RecordingException(failure, ex);
         }
     }
 
@@ -69,4 +94,5 @@ internal sealed class RecordingLinkClipboard
     private const string ESCAPED_URI_FRAGMENT_MARKER = "%23";
 
     private readonly Action<string> _setText;
+    private readonly Action<DataObject> _setFiles;
 }

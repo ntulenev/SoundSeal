@@ -11,12 +11,14 @@
         <TextBlock Text="Sound check" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,6"/>
         <TextBlock x:Name="Instructions" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,20"/>
         <StackPanel x:Name="MicrophonePanel" Margin="0,0,0,16">
-            <TextBlock x:Name="MicrophoneName" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            <TextBlock Text="Microphone" FontWeight="SemiBold" FontSize="15"/>
+            <TextBlock x:Name="MicrophoneName" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
             <ProgressBar x:Name="MicrophonePeak" Maximum="1" Margin="0,8" AutomationProperties.Name="Microphone peak"/>
             <TextBlock x:Name="MicrophoneSignal" Text="Ready" Foreground="{StaticResource Muted}"/>
         </StackPanel>
         <StackPanel x:Name="OutputPanel" Margin="0,0,0,16">
-            <TextBlock x:Name="OutputName" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            <TextBlock Text="Computer audio" FontWeight="SemiBold" FontSize="15"/>
+            <TextBlock x:Name="OutputName" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
             <ProgressBar x:Name="OutputPeak" Maximum="1" Margin="0,8" AutomationProperties.Name="Computer audio peak"/>
             <TextBlock x:Name="OutputSignal" Text="Ready" Foreground="{StaticResource Muted}"/>
         </StackPanel>

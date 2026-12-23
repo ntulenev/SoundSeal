@@ -110,11 +110,11 @@ internal sealed class Mp3Destination : FileDestination
     private static int Configure(IMFSinkWriter writer)
     {
         var pcm = new WaveFormat(RecordingFormat.SampleRate, RecordingFormat.BitsPerSample, RecordingFormat.ChannelCount);
-        var output = MediaFoundationEncoder.SelectMediaType(AudioSubtypes.MFAudioFormat_MP3, pcm, BIT_RATE)
+        var output = MediaFoundationEncoder.SelectMediaType(AudioSubtypes.MFAudioFormat_MP3, pcm, RecordingFormat.Mp3BitsPerSecond)
             ?? throw new RecordingException("The Windows MP3 encoder is unavailable. Select WAV or install the Windows media features.");
         try
         {
-            if (output.AverageBytesPerSecond * BITS_PER_BYTE != BIT_RATE)
+            if (output.AverageBytesPerSecond * BITS_PER_BYTE != RecordingFormat.Mp3BitsPerSecond)
             {
                 throw new RecordingException("The Windows MP3 encoder does not support 48 kbit/s. Select WAV.");
             }
@@ -178,7 +178,6 @@ internal sealed class Mp3Destination : FileDestination
 
     private const int BITS_PER_BYTE = 8;
     private const int ENCODER_DRAIN_FRAMES = 4;
-    private const int BIT_RATE = 48_000;
     private const int SAMPLES_PER_MP3_FRAME = 576; // MPEG-2 Layer III at 16 kHz.
     private readonly byte[] _pcm = new byte[RecordingFormat.SampleRate * sizeof(short) / 4];
     private readonly int _streamIndex;
