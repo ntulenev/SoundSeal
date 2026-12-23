@@ -4,6 +4,76 @@ namespace MeetingRecorder.Domain.Tests;
 [Trait("Category", "Unit")]
 public sealed class RecordingValuesTests
 {
+    [Theory]
+    [InlineData(@"C:\Meetings\bad?name")]
+    [InlineData(@"C:\Meetings\*")]
+    [InlineData(@"C:\a|b")]
+    [InlineData(@"C:\Meetings:voice")]
+    [InlineData(@"\\server\share\bad<name>")]
+    [InlineData(@"\\?\C:\Meetings\*")]
+    public void InvalidWindowsComponentsCannotBecomeDestinations(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.False(RecordingFolder.TryParse(path, out _));
+            Assert.Throws<ArgumentException>(() => new RecordingFile(Path.Combine(path, "audio.wav")));
+        }
+    }
+
+    [Theory]
+    [InlineData(@"C:\Meetings #1 🎙")]
+    [InlineData(@"\\server\share\Meetings")]
+    [InlineData(@"\\?\UNC\server\share\Meetings")]
+    [InlineData(@"\\?\C:\Meetings")]
+    public void ValidWindowsFoldersPreserveTheirPath(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(RecordingFolder.TryParse(path, out var folder));
+            Assert.Equal(path, folder.Value);
+        }
+    }
+
+    [Fact]
+    public void DurationsAndFilesStayPairedAcrossNestedOutcomes()
+    {
+        var first = new RecordingResult(Path.Combine(Path.GetTempPath(), "first.wav"), 11, null, true);
+        var second = new RecordingResult(Path.Combine(Path.GetTempPath(), "second.wav"), 7, null, true);
+        var third = new RecordingResult(Path.Combine(Path.GetTempPath(), "third.wav"), 15, null, true);
+        var pair = RecordingResult.CombineParts([first, second], null);
+        var session = RecordingResult.CombineParts([pair, third], null);
+        Assert.Equal(RecordingResult.CombineParts([first, second, third], null), session);
+        Assert.Equal([11L, 7L, 15L], session.PublishedParts.Select(part => part.Frames.Value));
+        Assert.Equal(session.PublishedFiles, session.PublishedParts.Select(part => part.File));
+        Assert.Equal(session.PublishedDurations, session.PublishedParts.Select(part => part.Duration));
+        var swapped = RecordingResult.CombineParts([new(first.Path, 7, null, true), new(second.Path, 11, null, true)], null);
+        Assert.NotEqual(pair, swapped);
+    }
+
+    [Fact]
+    public void RepeatedProblemsAreMergedByWholeMessageAcrossNestedOutcomes()
+    {
+        var first = new RecordingResult(null, 0, "Device lost.", false);
+        var second = new RecordingResult(null, 0, "Disk full.", false);
+        var pair = RecordingResult.CombineParts([first, second], null);
+        var result = RecordingResult.CombineParts([pair, first], null);
+        Assert.Equal("Device lost. Disk full.", result.Problem!.Message);
+        Assert.Equal(pair, result);
+        Assert.Equal(pair.GetHashCode(), result.GetHashCode());
+    }
+
+    [Fact]
+    public void CombiningOutcomesPreservesBothPartFailures()
+    {
+        var first = new RecordingResult(Path.Combine(Path.GetTempPath(), "one.wav"), 11, "Input disconnected.", true);
+        var last = new RecordingResult(Path.Combine(Path.GetTempPath(), "two.partial"), 7, "Disk full.", false);
+        var result = RecordingResult.CombineParts([first, last], "Input disconnected.");
+        Assert.Equal("Input disconnected. Disk full.", result.Problem!.Message);
+        Assert.Equal(18, result.Frames.Value);
+        Assert.Equal(first.Path, Assert.Single(result.PublishedFiles));
+        Assert.Equal(last.Path, result.Path);
+    }
+
     /// <summary>Endpoint identity and interruption details reject missing text.</summary>
     [Theory(DisplayName = "Endpoint identity and interruption details reject missing text")]
     [InlineData(null)]

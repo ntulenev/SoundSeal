@@ -196,8 +196,7 @@ internal abstract partial class FileDestination : IRecordingDestination
             }
 
             return new(File.Exists(_temporary.Value) ? _temporary : null, Frames,
-                (problem is null ? string.Empty : problem + " ") +
-                "The recording could not be finalized or published.", false);
+                RecordingProblem.Combine(problem, "The recording could not be finalized or published."), false);
         }
     }
 

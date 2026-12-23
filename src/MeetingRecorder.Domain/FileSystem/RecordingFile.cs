@@ -9,7 +9,7 @@ public sealed record RecordingFile
     {
         DomainValues.RequireFullPath(value, nameof(value));
         var fileName = Path.GetFileName(value);
-        if (string.IsNullOrEmpty(fileName) || DomainValues.IsRelativeDirectoryEntry(fileName))
+        if (string.IsNullOrWhiteSpace(fileName) || DomainValues.IsRelativeDirectoryEntry(fileName))
         {
             throw new ArgumentException("A recording path must end with a file name.", nameof(value));
         }

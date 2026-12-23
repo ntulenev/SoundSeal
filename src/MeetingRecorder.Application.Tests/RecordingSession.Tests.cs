@@ -302,6 +302,83 @@ public sealed class RecordingSessionTests : IDisposable
             _session.Verify(s => s.Dispose(), Times.Once);
         });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task EndFailureStillFinalizesTheAvailableAudio(bool pause) =>
+        TestDeadline.Run(async token =>
+        {
+            _session.Setup(s => s.EndIntervalAsync(It.IsAny<CaptureTimestamp>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new RecordingException("Failed to stop input."));
+            _frames = 16000;
+            await _recorder.StartAsync(_settings, token);
+            await (pause ? _recorder.PauseAsync(token) : _recorder.FinishAsync(token));
+            Assert.Equal(RecorderState.Error, _recorder.Snapshot.State);
+            Assert.True(_recorder.Snapshot.Result!.Published);
+            Assert.Equal("Failed to stop input.", _recorder.Snapshot.Result.Problem!.Message);
+            Assert.Equal(TimeSpan.FromSeconds(1), _recorder.Elapsed.Value);
+            _session.Verify(s => s.Dispose(), Times.Once);
+        });
+
+    [Fact]
+    public Task CapturePublicationAndCleanupFailuresRemainInOrder() =>
+        TestDeadline.Run(async token =>
+        {
+            _session.SetupGet(s => s.Problem).Returns(new RecordingProblem("Device lost."));
+            _session.Setup(s => s.CompleteAsync(EmptyRecordingPolicy.Keep, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new RecordingException("Disk full."));
+            _session.Setup(s => s.Dispose()).Throws(new RecordingException("Device cleanup failed."));
+            await _recorder.StartAsync(_settings, token);
+            await _recorder.FinishAsync(token);
+            Assert.Equal(RecorderState.Error, _recorder.Snapshot.State);
+            Assert.Equal("Device lost. Disk full. Device cleanup failed.",
+                _recorder.Snapshot.Result!.Problem!.Message);
+        });
+
+    [Fact]
+    public Task CleanupFailurePreservesPublishedAudio() =>
+        TestDeadline.Run(async token =>
+        {
+            _session.Setup(s => s.Dispose()).Throws(new RecordingException("Failed to release input."));
+            _frames = 16000;
+            await _recorder.StartAsync(_settings, token);
+            await _recorder.FinishAsync(token);
+            Assert.Equal(RecorderState.Error, _recorder.Snapshot.State);
+            var result = _recorder.Snapshot.Result!;
+            Assert.True(result.Published);
+            Assert.Equal("Failed to release input.", result.Problem!.Message);
+            Assert.Equal(_frames, Assert.Single(result.PublishedParts).Frames.Value);
+            await _recorder.FinishAsync(token);
+            _session.Verify(s => s.Dispose(), Times.Once);
+        });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task UnexpectedPublicationOutcomeAllowsRetry(bool throws) =>
+        TestDeadline.Run(async token =>
+        {
+            var completion = _session.Setup(s => s.CompleteAsync(EmptyRecordingPolicy.Keep, It.IsAny<CancellationToken>()));
+            if (throws)
+            {
+                completion.ThrowsAsync(new RecordingException("Cannot publish."));
+            }
+            else
+            {
+                completion.ReturnsAsync(new RecordingResult(null, 0, null, false));
+            }
+            await _recorder.StartAsync(_settings, token);
+            await _recorder.FinishAsync(token);
+            Assert.Equal(RecorderState.Error, _recorder.Snapshot.State);
+            Assert.NotNull(_recorder.Snapshot.Result!.Problem);
+            _session.Verify(s => s.Dispose(), Times.Once);
+            completion.ReturnsAsync(new RecordingResult(Path.Combine(Path.GetTempPath(), "retry.wav"), 1, null, true));
+            await _recorder.StartAsync(_settings, token);
+            await _recorder.FinishAsync(token);
+            Assert.Equal(RecorderState.Saved, _recorder.Snapshot.State);
+            _session.Verify(s => s.Dispose(), Times.Exactly(2));
+        });
+
     /// <inheritdoc/>
     public void Dispose() => _recorder.Dispose();
 
