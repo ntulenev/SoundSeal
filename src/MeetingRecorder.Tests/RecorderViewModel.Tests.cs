@@ -609,10 +609,11 @@ public sealed partial class RecorderViewModelTests
             Assert.False(clear.IsVisible);
             window.Title.Should().Contain("Recording");
             Assert.False(format.IsEnabled);
-            SaveScreenshot(window, "recording");
+            window.UpdateLayout();
             var afterStart = (DependencyObject)window.InputHitTest(center);
             Assert.True(window.PauseButton.IsAncestorOf(afterStart));
             Assert.False(window.FinishButton.IsAncestorOf(afterStart));
+            SaveScreenshot(window, "recording");
             window.Height = window.MinHeight;
             var recordingLogo = model.Display.IconPath;
             Assert.NotEqual(idleLogo, recordingLogo);

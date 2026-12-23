@@ -39,7 +39,6 @@ public partial class MainWindow : Window
         _browser = browser;
         _logFolder = logFolder;
         InitializeComponent();
-        PreviewKeyDown += OnLogFolderShortcut;
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         const char buildMetadataSeparator = '+';
         VersionLabel.Text = $"Version {version.Split(buildMetadataSeparator)[0]}";
@@ -71,7 +70,7 @@ public partial class MainWindow : Window
             {
                 Owner = this
             };
-            dialog.PreviewKeyDown += OnLogFolderShortcut;
+            dialog.PreviewKeyDown += OnKeyDown;
             _ = dialog.ShowDialog();
         }
     }
@@ -337,8 +336,28 @@ public partial class MainWindow : Window
         _ = CloseAbout.Focus();
     }
 
-    private void OnKeyDown(object sender, KeyEventArgs e)
+    private void OnKeyDown(object sender, KeyEventArgs e) =>
+        HandleShortcut((Window)sender, e, e.KeyboardDevice.Modifiers);
+
+    /// <summary>Routes one key press within the active recorder or sound check.</summary>
+    /// <param name="source">The window receiving the key press.</param>
+    /// <param name="e">The routed key event, including its focused element.</param>
+    /// <param name="modifiers">Modifier keys held when the event arrived.</param>
+    internal void HandleShortcut(Window source, KeyEventArgs e, ModifierKeys modifiers)
     {
+        if (e.Key == Key.L && modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+            {
+                _model.OpenLogFolder(_logFolder);
+            }
+            return;
+        }
+        if (source != this)
+        {
+            return;
+        }
         if (Overlay.IsVisible)
         {
             if (e.Key == Key.Escape)
@@ -355,13 +374,13 @@ public partial class MainWindow : Window
         }
 
         var display = _model.Display;
-        Action? action = (e.KeyboardDevice.Modifiers, e.Key) switch
+        Action? action = (modifiers, e.Key) switch
         {
-            (ModifierKeys.Control, Key.R) when _model.CanStart => () => OnStart(sender, e),
-            (ModifierKeys.Control, Key.P) when display.CanFinish => () => OnPause(sender, e),
-            (ModifierKeys.Control | ModifierKeys.Shift, Key.S) when display.CanFinish => () => OnFinish(sender, e),
+            (ModifierKeys.Control, Key.R) when _model.CanStart => () => OnStart(source, e),
+            (ModifierKeys.Control, Key.P) when display.CanFinish => () => OnPause(source, e),
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.S) when display.CanFinish => () => OnFinish(source, e),
             (ModifierKeys.Control, Key.M) when display.CanFinish => _fullBounds is null
-                ? () => OnCompactView(sender, e) : RestoreFullView,
+                ? () => OnCompactView(source, e) : RestoreFullView,
             (ModifierKeys.Control, Key.O) => _model.OpenFolder,
             (ModifierKeys.Control, Key.C) when _model.ShowResults => CopySelection,
             _ => null
@@ -385,18 +404,6 @@ public partial class MainWindow : Window
         else if (_model.Display is { ShowSingleFile: true, CanCopyLink: true, File: { } file })
         {
             _model.CopyFiles(file);
-        }
-    }
-
-    private void OnLogFolderShortcut(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.L && e.KeyboardDevice.Modifiers == ModifierKeys.Control)
-        {
-            e.Handled = true;
-            if (!e.IsRepeat)
-            {
-                _model.OpenLogFolder(_logFolder);
-            }
         }
     }
 

@@ -187,18 +187,15 @@ public sealed partial class RecorderViewModelTests
 
     private static void PressShortcut(UIElement source, Key letter, bool shift = false, bool handled = true)
     {
-        var keyboard = new ShortcutKeyboard(InputManager.Current, shift);
-        var key = new KeyEventArgs(keyboard, PresentationSource.FromVisual(source), Environment.TickCount, letter)
+        // Creating extra KeyboardDevices registers competing text composition handlers.
+        var host = Window.GetWindow(source);
+        var recorder = Assert.IsType<MainWindow>(host.Owner ?? host);
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(source), Environment.TickCount, letter)
         {
-            RoutedEvent = Keyboard.PreviewKeyDownEvent
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+            Source = source
         };
-        source.RaiseEvent(key);
+        recorder.HandleShortcut(host, key, shift ? ModifierKeys.Control | ModifierKeys.Shift : ModifierKeys.Control);
         Assert.Equal(handled, key.Handled);
-    }
-
-    private sealed class ShortcutKeyboard(InputManager manager, bool shift) : KeyboardDevice(manager)
-    {
-        protected override KeyStates GetKeyStatesFromSystem(Key key) =>
-            key == Key.LeftCtrl || (shift && key == Key.LeftShift) ? KeyStates.Down : KeyStates.None;
     }
 }
