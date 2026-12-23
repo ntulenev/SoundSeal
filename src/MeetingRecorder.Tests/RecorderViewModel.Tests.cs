@@ -288,7 +288,7 @@ public sealed partial class RecorderViewModelTests
         recorder.Setup(r => r.ClearAsync(It.Is<CancellationToken>(t => t.CanBeCanceled)))
             .Callback(() => state = RecorderState.Ready).Returns(Task.CompletedTask);
         recorder.SetupGet(r => r.Elapsed).Returns(() => state == RecorderState.Saved ? RecordingFormat.Duration(saved.Frames).Value :
-            state == RecorderState.Recording ? TimeSpan.FromSeconds(38) : TimeSpan.Zero);
+            state is RecorderState.Recording or RecorderState.Paused ? TimeSpan.FromSeconds(38) : TimeSpan.Zero);
         recorder.SetupGet(r => r.Levels).Returns(() => state == RecorderState.Recording ? new Levels(0.14f, 0.25f) : default);
         var catalog = new Mock<IDeviceCatalog>(MockBehavior.Strict);
         var microphone = new Endpoint("mic", "Microphone (USB Conference System)", true);
@@ -308,7 +308,7 @@ public sealed partial class RecorderViewModelTests
         var window = services.GetRequiredService<MainWindow>();
         var model = services.GetRequiredService<RecorderViewModel>();
         // The test dispatcher runs without the application's Fluent resource dictionary.
-        window.Resources.MergedDictionaries.Add(new ResourceDictionary
+        window.Resources.MergedDictionaries.Insert(0, new ResourceDictionary
         {
             Source = new Uri("/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml", UriKind.Relative)
         });
@@ -330,7 +330,9 @@ public sealed partial class RecorderViewModelTests
         window.Show();
         await initialized.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        var buttons = Descendants(window).OfType<Button>().ToList();
+        var tray = services.GetRequiredService<RecorderTray>();
+        var buttons = Descendants(window).OfType<Button>()
+            .Except(Descendants(window.CompactSurface).OfType<Button>()).ToList();
         Button FindButton(string text)
         {
             return buttons.Single(b => Equals(b.Content, text));
@@ -338,7 +340,16 @@ public sealed partial class RecorderViewModelTests
 
         try
         {
-            foreach (var label in new[] { "Start recording", "Finish recording", "Pause", "Refresh devices" })
+            Assert.Equal("SoundSeal · Ready", tray.Status);
+            window.WindowState = WindowState.Minimized;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            tray.ActivateRecorder();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(WindowState.Normal, window.WindowState);
+            Assert.False(FindButton("Finish & save").IsVisible);
+            Assert.False(FindButton("Pause").IsVisible);
+            foreach (var label in new[] { "Start recording", "Check sound", "Refresh devices" })
             {
                 FindButton(label).IsVisible.Should().BeTrue();
             }
@@ -380,17 +391,19 @@ public sealed partial class RecorderViewModelTests
             version.TranslatePoint(new Point(), window).Y.Should().BeGreaterThanOrEqualTo(
                 title.TranslatePoint(new Point(0, title.ActualHeight), window).Y);
             window.Icon.Should().NotBeNull();
-            var logo = Descendants(window).OfType<Image>().Single();
-            var idleLogo = logo.Source;
-            idleLogo.Should().NotBeNull();
-            logo.Width.Should().Be(105.6);
-            logo.Height.Should().Be(105.6);
+            var readyIcon = window.Icon;
+            var cup = Assert.IsType<System.Windows.Shapes.Ellipse>(window.Seal.Template.FindName("Cup", window.Seal));
+            var bars = Assert.IsType<StackPanel>(window.Seal.Template.FindName("Bars", window.Seal));
+            var centerBar = Assert.IsType<System.Windows.Shapes.Rectangle>(window.Seal.Template.FindName("CenterBar", window.Seal));
+            var pause = Assert.IsType<StackPanel>(window.Seal.Template.FindName("Pause", window.Seal));
+            Assert.False(cup.IsVisible);
+            var idleLogo = model.Display.IconPath;
             var minimize = FindButton("─");
             var close = FindButton("✕");
             var minimizeRight = minimize.TranslatePoint(new Point(minimize.ActualWidth, 0), window).X;
             close.TranslatePoint(new Point(0, 0), window).X.Should().BeGreaterThan(minimizeRight);
             model.Folder = @"C:\Recordings";
-            var modes = (ComboBox)window.FindName("ModeSelector");
+            var modes = (ListBox)window.FindName("ModeSelector");
             modes.SelectedIndex = 1;
             model.Mode.Should().Be(RecordingMode.Audio);
             model.UsesMicrophone.Should().BeFalse();
@@ -415,10 +428,13 @@ public sealed partial class RecorderViewModelTests
             state = RecorderState.Saved;
             timer.Pulse();
             window.UpdateLayout();
-            logo.Source.Should().BeSameAs(idleLogo);
+            Assert.Equal(idleLogo, model.Display.IconPath);
+            Assert.Equal("SoundSeal · Saved", tray.Status);
             copy.IsVisible.Should().BeTrue();
             Assert.True(clear.IsVisible);
             SaveScreenshot(window, "saved");
+            var clearCenter = clear.TranslatePoint(new Point(clear.ActualWidth / 2, clear.ActualHeight / 2), window);
+            Assert.True(clear.IsAncestorOf((DependencyObject)window.InputHitTest(clearCenter)));
             var resultArea = (ScrollViewer)window.FindName("SingleResult");
             var copyBottom = copy.TranslatePoint(new Point(0, copy.ActualHeight), resultArea).Y;
             copyBottom.Should().BeLessThanOrEqualTo(resultArea.ViewportHeight);
@@ -437,7 +453,13 @@ public sealed partial class RecorderViewModelTests
             Assert.False(window.SingleFileHandle.IsVisible);
             Assert.Equal(20, list.Items.Count);
             Assert.True(clear.IsVisible);
-            // Show several parts in the before and after screenshots.
+            Assert.True(window.ShowSources.IsVisible);
+            Assert.False(modes.IsVisible);
+            Assert.True(list.ActualHeight > 160);
+            window.ShowSources.IsChecked = true;
+            window.UpdateLayout();
+            Assert.True(modes.IsVisible);
+            window.ShowSources.IsChecked = false;
             window.Height = defaultHeight;
             window.UpdateLayout();
             SaveScreenshot(window, "parts");
@@ -461,6 +483,8 @@ public sealed partial class RecorderViewModelTests
             Assert.False(resultArea.IsVisible);
             Assert.False(clear.IsVisible);
             Assert.True(model.CanStart);
+            Assert.True(modes.IsVisible);
+            Assert.False(window.ShowSources.IsVisible);
             SaveScreenshot(window, "ready");
 
             saved = single;
@@ -502,14 +526,35 @@ public sealed partial class RecorderViewModelTests
             Assert.False(format.IsEnabled);
             SaveScreenshot(window, "recording");
             window.Height = window.MinHeight;
-            var recordingLogo = logo.Source;
-            recordingLogo.Should().NotBeNull().And.NotBeSameAs(idleLogo);
+            var recordingLogo = model.Display.IconPath;
+            Assert.NotEqual(idleLogo, recordingLogo);
+            Assert.Equal("SoundSeal · Recording", tray.Status);
+            Assert.True(cup.IsVisible && bars.IsVisible && !pause.IsVisible);
+            Assert.Equal(SystemParameters.ClientAreaAnimation, centerBar.HasAnimatedProperties);
+            var recordingIcon = window.Icon;
+            Assert.NotNull(recordingIcon);
+            Assert.NotSame(readyIcon, recordingIcon);
+            Assert.True(FindButton("Finish & save").IsVisible);
+            Assert.False(FindButton("Start recording").IsVisible);
             model.FileActionStatus.Should().BeEmpty();
             copy.IsVisible.Should().BeFalse();
             FindButton("Pause").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            logo.Source.Should().BeSameAs(idleLogo);
+            Assert.True(cup.IsVisible && !bars.IsVisible && pause.IsVisible);
+            // WPF removes the storyboard on the next animation tick.
+            for (var frame = 0; frame < 20 && centerBar.HasAnimatedProperties; frame++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken);
+            }
+            Assert.False(centerBar.HasAnimatedProperties);
+            Assert.NotNull(window.Icon);
+            Assert.NotSame(recordingIcon, window.Icon);
+            Assert.Equal("SoundSeal · Paused", tray.Status);
+            Assert.NotEqual(recordingLogo, model.Display.IconPath);
+            Assert.NotEqual(idleLogo, model.Display.IconPath);
+            SaveScreenshot(window, "paused");
             FindButton("Resume").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            logo.Source.Should().BeSameAs(recordingLogo);
+            Assert.Equal(recordingLogo, model.Display.IconPath);
+            Assert.True(bars.IsVisible && !pause.IsVisible);
             model.Display.CanPause.Should().BeTrue();
             window.Close();
             FindButton("Finish and exit").IsVisible.Should().BeTrue();
@@ -520,7 +565,9 @@ public sealed partial class RecorderViewModelTests
             FindButton("Finish and exit").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             window.IsVisible.Should().BeTrue();
             model.Display.Status.Should().Be("Error");
-            logo.Source.Should().BeSameAs(idleLogo);
+            Assert.Equal(idleLogo, model.Display.IconPath);
+            Assert.Equal("SoundSeal · Error", tray.Status);
+            Assert.False(cup.IsVisible);
             recorder.Setup(r => r.FinishAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).Callback(() => state = RecorderState.Saved)
                 .Returns(Task.CompletedTask);
             FindButton("Start recording").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -567,6 +614,8 @@ public sealed partial class RecorderViewModelTests
             captured.SetResult(sample);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.True(dialog.ListenButton.IsEnabled);
+            Assert.True(dialog.ListenButton.IsDefault);
+            Assert.False(dialog.CaptureButton.IsDefault);
             SaveScreenshot(dialog, "sound-check");
             dialog.ListenButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.False(dialog.CaptureButton.IsEnabled);

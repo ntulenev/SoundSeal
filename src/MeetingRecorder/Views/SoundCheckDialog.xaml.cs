@@ -112,6 +112,11 @@ internal partial class SoundCheckDialog : Window
                 CaptureButton.Content = "Check again";
                 CaptureButton.IsEnabled = true;
                 ListenButton.IsEnabled = _sample is not null;
+                CaptureButton.IsDefault = _sample is null;
+                ListenButton.IsDefault = _sample is not null;
+                const string primaryActionStyle = "Primary";
+                CaptureButton.SetResourceReference(StyleProperty, _sample is null ? primaryActionStyle : typeof(Button));
+                ListenButton.SetResourceReference(StyleProperty, _sample is null ? typeof(Button) : primaryActionStyle);
             }
         }
     }

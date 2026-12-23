@@ -44,7 +44,12 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     public string PauseLabel => CanResume || State == RecorderState.Resuming ? "Resume" : "Pause";
 
     /// <summary>Window title for the current recorder state.</summary>
-    public string Title => State == RecorderState.Recording ? "Recording · SoundSeal" : "SoundSeal";
+    public string Title => CanFinish ? $"{Status} · SoundSeal" : "SoundSeal";
+
+    /// <summary>Taskbar and tray artwork for the current state.</summary>
+    public string IconPath => CanPause ? "/SoundSeal;component/Assets/SoundSeal-Recording.ico"
+        : CanResume ? "/SoundSeal;component/Assets/SoundSeal-Paused.ico"
+        : "/SoundSeal;component/Assets/SoundSeal.ico";
 
     /// <summary>English status text for the current recorder state.</summary>
     public string Status => State switch
@@ -64,7 +69,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
         RecorderState.Recording or RecorderState.Error => "#FF7975",
         RecorderState.Paused or RecorderState.Pausing => "#F5C768",
         RecorderState.Ready or RecorderState.Starting or RecorderState.Resuming
-            or RecorderState.Saving or RecorderState.Saved => "#63D9EF",
+            or RecorderState.Saving or RecorderState.Saved => "#36DED1",
         _ => "#CBD4D0"
     };
 

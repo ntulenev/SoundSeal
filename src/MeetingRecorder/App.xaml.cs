@@ -7,6 +7,7 @@ using MeetingRecorder.Application.DependencyInjection;
 using MeetingRecorder.DependencyInjection;
 using MeetingRecorder.Domain;
 using MeetingRecorder.Infrastructure.DependencyInjection;
+using MeetingRecorder.Platform;
 using MeetingRecorder.Views;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -90,6 +91,7 @@ public partial class App : System.Windows.Application
 
         MainWindow = _host.Services.GetRequiredService<MainWindow>();
         MainWindow.Show();
+        _host.Services.GetRequiredService<RecorderTray>().Show();
     }
 
     [LoggerMessage(1, LogLevel.Critical, "Unhandled application exception. Terminating={Terminating}.")]

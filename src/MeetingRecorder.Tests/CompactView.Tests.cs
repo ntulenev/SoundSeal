@@ -77,7 +77,7 @@ public sealed partial class RecorderViewModelTests
             var controls = Descendants(window).OfType<Button>().ToArray();
             Button Button(string label)
             {
-                return controls.Single(b => Equals(b.Content, label));
+                return controls.Single(b => b.IsVisible && Equals(b.Content, label));
             }
 
             void Click(string label)
@@ -88,11 +88,12 @@ public sealed partial class RecorderViewModelTests
                 window.UpdateLayout();
             }
 
-            PressLogShortcut(Button("Open folder"));
+            var openFolder = Button("Open folder");
+            PressLogShortcut(openFolder);
             folders.Verify(f => f.OpenDestination(logFolder), Times.Once);
             Click("Open folder");
             folders.Verify(f => f.OpenDestination(new RecordingFolder(model.Folder)), Times.Once);
-            Assert.False(Button("Compact view").IsVisible);
+            Assert.False(window.CompactButton.IsVisible);
             state = RecorderState.Recording;
             timer.Pulse();
             Click("Open folder");
@@ -103,26 +104,27 @@ public sealed partial class RecorderViewModelTests
             Assert.False(window.RecorderSurface.IsVisible);
             PressLogShortcut(Button("Full view"));
             folders.Verify(f => f.OpenDestination(logFolder), Times.Exactly(2));
-            Assert.Equal(["Full view", "Start", "Stop", "Finish"], controls.Where(b => b.IsVisible).Select(b => b.Content));
-            Assert.False(Button("Start").IsEnabled);
+            Assert.Equal(["Full view", "Pause", "Finish & save"], controls.Where(b => b.IsVisible).Select(b => b.Content));
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "00:00:38");
             if (!maximized)
             {
                 SaveScreenshot(window, "compact");
             }
+            var icon = window.Icon;
             elapsed += TimeSpan.FromSeconds(2);
             timer.Pulse();
+            Assert.Same(icon, window.Icon);
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "00:00:40");
-            Click("Stop");
+            Click("Pause");
             Assert.Equal(RecorderState.Paused, state);
-            Assert.False(Button("Open folder").IsVisible);
+            Assert.False(openFolder.IsVisible);
             Click("Full view");
             Click("Open folder");
             folders.Verify(f => f.OpenDestination(new RecordingFolder(model.Folder)), Times.Exactly(3));
             Click("Compact view");
-            Assert.False(Button("Stop").IsEnabled);
+            Assert.True(Button("Resume").IsEnabled);
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "Paused");
-            Click("Start");
+            Click("Resume");
             Assert.Equal(RecorderState.Recording, state);
             window.Left += 40;
             Click("Full view");
@@ -147,7 +149,7 @@ public sealed partial class RecorderViewModelTests
             state = maximized ? RecorderState.Paused : RecorderState.Recording;
             timer.Pulse();
             Click("Compact view");
-            Click("Finish");
+            Click("Finish & save");
             Assert.Equal(RecorderState.Saving, model.Display.State);
             Assert.False(window.Topmost);
             Assert.True(window.RecorderSurface.IsVisible);

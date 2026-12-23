@@ -74,8 +74,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnStart(object sender, RoutedEventArgs e) =>
+    private void OnStart(object sender, RoutedEventArgs e)
+    {
+        ShowSources.IsChecked = false;
         RunAsync(_model.StartAsync, _lifetime.Token);
+    }
 
     private void OnPause(object sender, RoutedEventArgs e) =>
         RunAsync(_model.TogglePauseAsync, _lifetime.Token);

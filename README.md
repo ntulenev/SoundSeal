@@ -1,6 +1,6 @@
 # SoundSeal
 
-<img src="src/MeetingRecorder/Assets/SoundSeal.png" width="120" height="120" alt="The SoundSeal seal wearing dark sunglasses and turquoise headphones">
+<img src="src/MeetingRecorder/Assets/SoundSeal.png" width="120" height="120" alt="Ripple, the SoundSeal seal wearing turquoise headphones above a wave">
 
 SoundSeal is a simple offline Windows recorder for meetings, audio streams and voice notes. It saves MP3 or WAV files on your computer so you can pass them to an AI tool of your choice for transcription and summarization. You choose the tool and upload the files yourself.
 
@@ -26,28 +26,35 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Computer audio — playback only</summary>
 
-![Computer audio mode with the playback device selected and the microphone off](docs/screenshots/computer-audio.png)
+![Computer audio mode showing just the playback device and its meter](docs/screenshots/computer-audio.png)
 
 </details>
 
 <details>
 <summary>Dictaphone — microphone only</summary>
 
-![Dictaphone mode with the microphone selected and computer audio off](docs/screenshots/dictaphone.png)
+![Dictaphone mode showing just the microphone and its meter](docs/screenshots/dictaphone.png)
+
+</details>
+
+<details>
+<summary>Pause and resume</summary>
+
+![Paused meeting with the amber pause symbol, stopped timer and Resume button](docs/screenshots/paused.png)
 
 </details>
 
 <details>
 <summary>Compact view during a meeting</summary>
 
-![Always-on-top recorder showing elapsed time, recording status, Start, Stop, Finish and Full view](docs/screenshots/compact.png)
+![Always-on-top recorder with the timer, recording status, Pause, Finish & save and Full view](docs/screenshots/compact.png)
 
 </details>
 
 <details>
 <summary>Saved recording with the Clear button</summary>
 
-![A saved MP3 with its file path, Drag file, Copy link and Clear beside Finish recording](docs/screenshots/saved.png)
+![Saved MP3 with its file path, Drag file, Copy link and Clear](docs/screenshots/saved.png)
 
 </details>
 
@@ -80,12 +87,14 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
    Before recording, click **Check sound** and then **Start check**. In Meeting and Computer audio modes, a short tone plays on the selected output to test loopback. In Meeting and Dictaphone modes, speak for five seconds to test your microphone. Each source shows its peak level and whether a signal was detected. Click **Listen to sample** to hear the captured mix. Dictaphone plays the sample on the Windows default output. **Check again** repeats the test. Closing the dialog releases the devices and discards the sample, which is held only in memory.
 2. Choose **File format**. The default is **MP3 (48 kbit/s)** for speech. Choose **WAV (PCM)** for uncompressed audio. Both formats work in all three recording modes. The selection applies to the whole recording, including pauses and all its parts.
 3. Check **Recording folder**. The default is `%LOCALAPPDATA%\MeetingRecorder\Recordings`. Enter a path or click **Browse…** to choose a folder. In the full window, **Open folder** is available from startup and opens the recording folder in File Explorer. SoundSeal creates the selected folder the first time you open it or start a recording.
-4. Click **Start recording**. The seal's glasses glow while recording is active, and a red dot appears beside **Recording**. Speak into the microphone, then check the other meter when someone on the call speaks. Each meter shows **Signal detected** or **Silent**. **Elapsed time** keeps counting during silence.
-5. Click **Pause** to leave a break out of the file. Both meters show **Paused** and the timer stops. Click **Resume** to continue recording to the same file.
-6. Click **Finish recording**. When the status changes to **Saved**, the window shows the duration and full file path. Drag the file into a file drop area, click **Copy link** to copy a `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
-7. To reset the display after saving, click **Clear** beside **Finish recording**. SoundSeal returns to **Ready**, resets the timer to `00:00:00` and hides the file path or **Saved files** list. All recordings stay on disk. The **Clear** button disappears when you use it or click **Start recording**.
+4. Click **Start recording** beside the timer. The seal’s earcup turns red. The three white bars move while recording is active if Windows animations are enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. The timer keeps counting during silence.
+5. Click **Pause** to leave a break out of the file. The earcup shows an amber pause symbol and the timer stops. Click **Resume** to continue the same recording.
+6. Click **Finish & save**. When the status changes to **Saved**, the window shows the duration and file path or list of parts. Drag the file into a file drop area, click **Copy link** to copy a `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
+7. Click **Clear** beside the saved file or list to reset the timer and return to **Ready**. All recordings stay on disk. When multiple parts are listed, **Show audio sources** brings back the mode and device controls without clearing the list.
 
-During a recording or pause, click **Compact view** to keep the timer, status and controls above your call window. Drag the timer to move the compact window. **Stop** pauses the current recording and **Start** resumes it. **Full view** restores your original window while the session continues. **Finish** immediately returns to the full window, where you can see the saved file or the list of parts.
+During a recording or pause, click **Compact view** to keep the timer, status and controls above your call window. Drag the timer to move the compact window. **Pause** and **Resume** work the same way in both views. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
+
+The Windows taskbar and system tray icons show the same earcup colors as the recorder. Hover over the tray icon to read the current status. Click it to bring SoundSeal forward, including when minimized. Closing SoundSeal removes the tray icon.
 
 **Save in 15-minute parts** is selected by default in all recording modes. SoundSeal saves a separate file in the selected format after every 15 minutes of captured audio. Pauses stop the part clock. Finishing saves the remaining audio, and the result list shows the parts in order with a **Copy link** action on each row. Files in one session share a name prefix and use suffixes such as `Part-0001.mp3` and `Part-0002.mp3`.
 
