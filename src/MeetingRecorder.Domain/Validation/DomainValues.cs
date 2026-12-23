@@ -19,6 +19,31 @@ internal static class DomainValues
         {
             throw new ArgumentException("A fully qualified path is required.", parameter);
         }
+
+        if (OperatingSystem.IsWindows())
+        {
+            ValidateWindowsComponents(path, parameter);
+        }
+    }
+
+    private static void ValidateWindowsComponents(string path, string parameter)
+    {
+        // The drive colon and the question mark in an extended prefix are syntax.
+        // GetFullPath accepts wildcard characters even where Windows cannot create a file.
+        var components = path.AsSpan();
+        if (components.StartsWith(EXTENDED_PREFIX, StringComparison.Ordinal))
+        {
+            components = components[EXTENDED_PREFIX.Length..];
+        }
+        if (components.Length >= DRIVE_PREFIX_LENGTH && components[1] == Path.VolumeSeparatorChar
+            && char.IsAsciiLetter(components[0]))
+        {
+            components = components[DRIVE_PREFIX_LENGTH..];
+        }
+        if (components.ContainsAny(_invalidComponentCharacters))
+        {
+            throw new ArgumentException("The path contains an invalid Windows name.", parameter);
+        }
     }
 
     /// <summary>
@@ -43,4 +68,9 @@ internal static class DomainValues
 
     private const string CURRENT_DIRECTORY_ENTRY = ".";
     private const string PARENT_DIRECTORY_ENTRY = "..";
+    private const string EXTENDED_PREFIX = @"\\?\";
+    private const int DRIVE_PREFIX_LENGTH = 2;
+    private static readonly System.Buffers.SearchValues<char> _invalidComponentCharacters =
+        System.Buffers.SearchValues.Create(Path.GetInvalidFileNameChars()
+            .Where(c => c != Path.DirectorySeparatorChar && c != Path.AltDirectorySeparatorChar).ToArray());
 }

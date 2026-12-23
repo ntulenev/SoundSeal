@@ -12,7 +12,7 @@ public sealed class ConfigurationBoundaryAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(_configurationOutsideComposition);
+        [_configurationOutsideComposition];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)

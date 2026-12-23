@@ -13,7 +13,7 @@ public sealed class MemberOrderAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(_fieldsFollowMethods);
+        [_fieldsFollowMethods];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)

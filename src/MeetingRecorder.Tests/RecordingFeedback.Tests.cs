@@ -29,7 +29,8 @@ public sealed partial class RecorderViewModelTests
         recorder.SetupGet(r => r.Levels).Returns(() => levels);
         recorder.SetupGet(r => r.Elapsed).Returns(() => elapsed);
         using var model = new RecorderViewModel(recorder.Object, Mock.Of<IDeviceCatalog>(), timer,
-            new FolderLauncher(), new RecordingLinkClipboard(_ => Assert.Fail("Unexpected copy")),
+            new FolderLauncher(), Mock.Of<IRecordingStorageInfo>(),
+            new RecordingLinkClipboard(_ => Assert.Fail("Unexpected copy")),
             new TestLogger<RecorderViewModel>())
         {
             Mode = mode
@@ -58,6 +59,46 @@ public sealed partial class RecorderViewModelTests
         elapsed += TimeSpan.FromSeconds(2);
         timer.Pulse();
         Assert.False(model.Display.IsWarning);
+    }
+
+    [Trait("Category", "Unit")]
+    [Theory]
+    [InlineData(0L, true)]
+    [InlineData(99_999_999L, true)]
+    [InlineData(100_000_000L, false)]
+    [InlineData(null, false)]
+    public void DiskWarningUsesKnownFreeSpaceAndResetsBetweenSessions(long? bytes, bool expected)
+    {
+        var recorder = ReadyRecorder();
+        var timer = new TestTimer();
+        var state = RecorderState.Ready;
+        recorder.SetupGet(r => r.Snapshot).Returns(() => TestSnapshot(state));
+        var folder = new RecordingFolder(@"C:\Recordings");
+        var storage = new Mock<IRecordingStorageInfo>(MockBehavior.Strict);
+        storage.Setup(s => s.AvailableBytesAsync(folder, It.Is<CancellationToken>(t => t.CanBeCanceled)))
+            .ReturnsAsync(bytes);
+        using var model = new RecorderViewModel(recorder.Object, Mock.Of<IDeviceCatalog>(), timer,
+            new FolderLauncher(), storage.Object, new RecordingLinkClipboard(_ => Assert.Fail("Unexpected copy")),
+            new TestLogger<RecorderViewModel>())
+        {
+            Folder = folder.Value
+        };
+        timer.Pulse();
+        storage.VerifyNoOtherCalls();
+        state = RecorderState.Recording;
+        timer.Pulse();
+        timer.Pulse();
+        Assert.Equal(expected, model.Display.IsWarning);
+        Assert.Equal(expected, model.Display.Status.Contains("Low disk space", StringComparison.Ordinal));
+        Assert.True(model.Display.CanFinish);
+        storage.Verify(s => s.AvailableBytesAsync(folder, It.IsAny<CancellationToken>()), Times.Once);
+        state = RecorderState.Saved;
+        timer.Pulse();
+        Assert.False(model.Display.IsWarning);
+        state = RecorderState.Recording;
+        timer.Pulse();
+        Assert.False(model.Display.IsWarning);
+        storage.Verify(s => s.AvailableBytesAsync(folder, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Trait("Category", "Unit")]

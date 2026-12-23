@@ -30,6 +30,7 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<IFolderLauncher, FolderLauncher>()
             .AddSingleton<IFolderCatalog, FolderCatalog>()
             .AddSingleton<IRecordingStore, WaveRecordingStore>()
+            .AddSingleton<IRecordingStorageInfo, RecordingStorageInfo>()
             .AddSingleton<FolderBrowserViewModel>()
             .AddSingleton<RecorderViewModel>()
             .AddSingleton(provider => new MainWindow(provider.GetRequiredService<RecorderViewModel>(),

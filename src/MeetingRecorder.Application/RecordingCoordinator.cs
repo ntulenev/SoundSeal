@@ -113,10 +113,10 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
             }
 
             using var scope = _logger.BeginScope(_recordingContext);
-            await EndAsync(boundary, RecorderState.Pausing, _lifetime.Token).ConfigureAwait(false);
-            if (_session!.Problem is not null)
+            var problem = await EndAsync(boundary, RecorderState.Pausing, _lifetime.Token).ConfigureAwait(false);
+            if (problem is not null)
             {
-                await PublishAsync(_session.Problem, EmptyRecordingPolicy.Keep, _lifetime.Token).ConfigureAwait(false);
+                await PublishAsync(problem, EmptyRecordingPolicy.Keep, _lifetime.Token).ConfigureAwait(false);
             }
             else
             {
@@ -231,12 +231,10 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
             }
 
             using var scope = _logger.BeginScope(_recordingContext);
-            if (_snapshot.Started.HasValue)
-            {
-                await EndAsync(end, RecorderState.Saving, _lifetime.Token).ConfigureAwait(false);
-            }
-
-            await PublishAsync(owner.Problem, EmptyRecordingPolicy.Keep, _lifetime.Token).ConfigureAwait(false);
+            var problem = _snapshot.Started.HasValue
+                ? await EndAsync(end, RecorderState.Saving, _lifetime.Token).ConfigureAwait(false)
+                : owner.Problem;
+            await PublishAsync(problem, EmptyRecordingPolicy.Keep, _lifetime.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -244,10 +242,21 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
         }
     }
 
-    private async Task EndAsync(CaptureTimestamp end, RecorderState transition, CancellationToken cancellationToken)
+    private async Task<RecordingProblem?> EndAsync(CaptureTimestamp end, RecorderState transition,
+        CancellationToken cancellationToken)
     {
         _snapshot = new(transition, _snapshot.Elapsed(end));
-        await _session!.EndIntervalAsync(end, cancellationToken).ConfigureAwait(false);
+        var session = _session!;
+        try
+        {
+            await session.EndIntervalAsync(end, cancellationToken).ConfigureAwait(false);
+            return session.Problem;
+        }
+        catch (RecordingException ex)
+        {
+            LogCompletionFailure(_logger, ex, transition);
+            return RecordingProblem.Combine(session.Problem, ex.Message);
+        }
     }
 
     private async Task PublishAsync(RecordingProblem? problem, EmptyRecordingPolicy emptyPolicy, CancellationToken cancellationToken,
@@ -261,21 +270,37 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
             try
             {
                 result = await session.CompleteAsync(emptyPolicy, cancellationToken).ConfigureAwait(false);
-                var failure = result.Problem ?? (canceled ? null : problem);
-                if (failure is not null)
-                {
-                    LogFileOutcome(_logger, failure.Message, result.Published, result.Path?.Value,
-                        result.Frames.Value, result.PublishedFiles.Count);
-                }
-                if (problem is not null)
-                {
-                    result = result.WithCaptureProblem(problem);
-                }
+            }
+            catch (RecordingException ex)
+            {
+                LogCompletionFailure(_logger, ex, RecorderState.Saving);
+                result = new RecordingResult(null, 0, ex.Message, false);
             }
             finally
             {
-                session.Dispose();
                 _session = null;
+                try
+                {
+                    session.Dispose();
+                }
+                catch (RecordingException ex)
+                {
+                    LogCompletionFailure(_logger, ex, RecorderState.Saving);
+                    result = result.WithCleanupProblem(ex.Message);
+                }
+            }
+            if (problem is not null)
+            {
+                result = result.WithCaptureProblem(problem);
+            }
+            if (!result.Published && result.Problem is null)
+            {
+                result = result.WithCaptureProblem("The recorder did not publish a file.");
+            }
+            if (result.Problem is { } failure && (!canceled || failure != problem))
+            {
+                LogFileOutcome(_logger, failure.Message, result.Published, result.Path?.Value,
+                    result.Frames.Value, result.PublishedFiles.Count);
             }
         }
 
@@ -286,6 +311,9 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
 
     [LoggerMessage(1, LogLevel.Error, "Recording failed during {State}.")]
     private static partial void LogStartFailure(ILogger logger, Exception exception, RecorderState state);
+
+    [LoggerMessage(3, LogLevel.Error, "Could not finish the recording during {State}.")]
+    private static partial void LogCompletionFailure(ILogger logger, Exception exception, RecorderState state);
 
     [LoggerMessage(2, LogLevel.Error, "Recording ended with {Problem}. Published={Published}, file={FilePath}, saved frames={SavedFrames}, published parts={PublishedParts}.")]
     private static partial void LogFileOutcome(ILogger logger, string problem, bool published, string? filePath,

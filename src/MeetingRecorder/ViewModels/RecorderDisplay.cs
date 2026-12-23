@@ -47,18 +47,18 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
             }
 
             var start = TimeSpan.Zero;
-            var rows = new SavedPart[Files.Count];
-            for (var index = 0; index < Files.Count; index++)
+            var rows = new SavedPart[PublishedParts.Count];
+            for (var index = 0; index < PublishedParts.Count; index++)
             {
-                var duration = Durations[index].Value;
-                rows[index] = new SavedPart(index + 1, Files[index], start, duration);
-                start += duration;
+                var part = PublishedParts[index];
+                rows[index] = new SavedPart(index + 1, part.File, start, part.Duration.Value);
+                start += part.Duration.Value;
             }
             return rows;
         }
     }
 
-    private IReadOnlyList<RecordingDuration> Durations { get; init; } = [];
+    private IReadOnlyList<PublishedPart> PublishedParts { get; init; } = [];
 
     /// <summary>Readable session identity from the original output filename.</summary>
     public string SessionHeading {
@@ -226,7 +226,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
             snapshot.State == RecorderState.Recording ? peaks : default, result?.Path, detail,
             result is { Published: true, Path: not null }, result?.PublishedFiles ?? [])
         {
-            Durations = result?.PublishedDurations ?? []
+            PublishedParts = result?.PublishedParts ?? []
         };
     }
 

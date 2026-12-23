@@ -24,23 +24,27 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// </param>
     /// <param name="timer">The dispatcher timer that refreshes the display.</param>
     /// <param name="folders">The service that opens folders in the shell.</param>
+    /// <param name="storage">File availability and local drive information.</param>
     /// <param name="clipboard">
     /// The writer for copying recording links to the clipboard.
     /// </param>
     /// <param name="logger">The logger for failures reported by this component.</param>
     public RecorderViewModel(IRecorder recorder, IDeviceCatalog devices, IUiTimer timer,
-        IFolderLauncher folders, RecordingLinkClipboard clipboard, ILogger<RecorderViewModel> logger)
+        IFolderLauncher folders, IRecordingStorageInfo storage, RecordingLinkClipboard clipboard,
+        ILogger<RecorderViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(recorder);
         ArgumentNullException.ThrowIfNull(devices);
         ArgumentNullException.ThrowIfNull(timer);
         ArgumentNullException.ThrowIfNull(folders);
+        ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(logger);
         _recorder = recorder;
         _devices = devices;
         _timer = timer;
         _folders = folders;
+        _storage = storage;
         _clipboard = clipboard;
         _logger = logger;
         _display = ReadDisplay();
@@ -233,8 +237,14 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        if (_storageLifetime.IsCancellationRequested)
+        {
+            return;
+        }
         _timer.StopTicks();
         _timer.Tick -= OnTick;
+        _storageLifetime.Cancel();
+        _storageLifetime.Dispose();
     }
 
     /// <summary>Starts display updates and loads the available audio devices.</summary>
@@ -399,7 +409,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         for (var i = 0; i < files.Count; i++)
         {
             var file = files[i];
-            if (!File.Exists(file.Value))
+            if (!_storage.Exists(file))
             {
                 FileActionStatus = $"File unavailable: {file.Name}";
                 return null;
@@ -464,6 +474,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
     [LoggerMessage(2, LogLevel.Error, "File action {Operation} failed for {Path}.")]
     private static partial void LogFileActionFailure(ILogger logger, Exception exception, string operation, string path);
+
+    [LoggerMessage(3, LogLevel.Warning, "Could not check the recording drive's free space.")]
+    private static partial void LogSpaceCheckFailure(ILogger logger, Exception exception);
 
     private string MissingDeviceNotice() => (UsesMicrophone && Microphone is null, UsesOutput && Output is null) switch
     {
@@ -582,41 +595,21 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         {
             FileActionStatus = string.Empty;
         }
-        Refresh(timerTick: true);
-        if (!Display.CanFinish)
+        if (_spaceCheck is { IsCompleted: true } check)
         {
-            return;
-        }
-        if (_spaceCheck is { IsCompletedSuccessfully: true } check)
-        {
-            _lowSpace = check.Result;
             _spaceCheck = null;
-        }
-        if (Environment.TickCount64 >= _nextSpaceCheck && _spaceCheck is null)
-        {
-            var folder = Folder;
-            _nextSpaceCheck = Environment.TickCount64 + (long)_spaceInterval.TotalMilliseconds;
-            _spaceCheck = Task.Run(() => IsSpaceLow(folder));
-        }
-    }
-
-    private static bool IsSpaceLow(string folder)
-    {
-        try
-        {
-            const int driveRootLength = 3;
-            if (Path.GetPathRoot(folder) is not { Length: driveRootLength } root)
+            _lowSpace = check.IsCompletedSuccessfully && check.Result is < LOW_SPACE_BYTES;
+            if (check.Exception is { } failure)
             {
-                return false;
+                LogSpaceCheckFailure(_logger, failure);
             }
-            var drive = new DriveInfo(root);
-            return drive.DriveType is DriveType.Fixed or DriveType.Removable
-                && drive.AvailableFreeSpace < LOW_SPACE_BYTES;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        Refresh(timerTick: true);
+        if (Display.CanFinish && Environment.TickCount64 >= _nextSpaceCheck && _spaceCheck is null
+            && RecordingFolder.TryParse(Folder, out var folder))
         {
-            // A space estimate is optional. The writer reports any actual I/O failure.
-            return false;
+            _nextSpaceCheck = Environment.TickCount64 + (long)_spaceInterval.TotalMilliseconds;
+            _spaceCheck = _storage.AvailableBytesAsync(folder, _storageLifetime.Token);
         }
     }
 
@@ -669,11 +662,13 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     private TimeSpan? _silentSince;
     private long _nextSpaceCheck;
     private bool _lowSpace;
-    private Task<bool>? _spaceCheck;
+    private readonly CancellationTokenSource _storageLifetime = new();
+    private Task<long?>? _spaceCheck;
     private readonly IRecorder _recorder;
     private readonly IDeviceCatalog _devices;
     private readonly IUiTimer _timer;
     private readonly IFolderLauncher _folders;
+    private readonly IRecordingStorageInfo _storage;
     private readonly RecordingLinkClipboard _clipboard;
     private readonly ILogger<RecorderViewModel> _logger;
     private string _notice = string.Empty;

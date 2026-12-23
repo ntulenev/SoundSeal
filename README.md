@@ -204,7 +204,7 @@ SoundSeal follows the layer boundaries and build conventions used in DayScope at
 | `MeetingRecorder.Abstractions` | Recorder, capture session, clock, device catalog, PCM sink, recording store, folder and display timer contracts | Domain |
 | `MeetingRecorder.Application` | Serializes start, pause, resume, finish and clear commands and reconciles capture failures with the final file outcome | Abstractions, Domain |
 | `MeetingRecorder.Infrastructure` | Negotiates WASAPI formats, owns native buffers, aligns device clocks, resamples and mixes the two sources | Abstractions, Domain |
-| `MeetingRecorder.Storage` | Reserves temporary files, encodes MP3 with Windows Media Foundation and writes PCM WAV files, enumerates folders and opens File Explorer | Abstractions, Domain |
+| `MeetingRecorder.Storage` | Reserves temporary files, encodes MP3 with Windows Media Foundation, writes PCM WAV, checks file availability and local free space, enumerates folders and opens File Explorer | Abstractions, Domain |
 | `MeetingRecorder` | WPF window, view models, clipboard, dispatcher timer and dependency injection | All five libraries |
 
 The native buffer and endpoint interfaces live beside the WASAPI adapter because their signatures use native flags and audio packets. The mixer writes to `IPcmSink`. Its unit tests inspect samples in memory, while integration tests reopen WAV files and check headers, payloads, pause boundaries and partial-file recovery. MP3 integration tests check the encoded frame headers, bitrate, playback and independent parts.
@@ -216,8 +216,9 @@ The native buffer and endpoint interfaces live beside the WASAPI adapter because
 | `CaptureTimestamp`, `ActiveInterval`, `RecordingDuration` | Capture time uses nonnegative 100 ns ticks. The exclusive end can equal or follow the start. Active time excludes pauses. |
 | `FrameCount`, `Pcm16Block` | A nonnegative frame count must fit a recording duration. Each PCM16 block contains a whole number of two-byte samples. |
 | `SignalPeak` | Both input meters accept finite values from zero through one, inclusive. |
-| `EndpointId`, `EndpointName`, `RecordingProblem` | Device identifiers, display names and failure messages contain visible text. |
-| `RecordingFolder`, `RecordingFile`, `FolderEntryName` | Recording paths are fully qualified. Files require a final name. A chooser entry is a single directory name or a drive root. Constructing these values requires no filesystem access. |
+| `EndpointId`, `EndpointName`, `RecordingProblem` | Device identifiers, display names and failure messages contain visible text. Combining failures preserves each distinct message in order of occurrence. |
+| `RecordingFolder`, `RecordingFile`, `FolderEntryName` | Recording paths are fully qualified. On Windows, path components reject invalid filename characters. Files require a final name. A chooser entry is a single directory name or a drive root. Constructing these values requires no filesystem access. |
+| `PublishedPart` | Each playable file carries its own frame count. A recording's timeline uses these parts in capture order and excludes retained temporary files. |
 | `RecorderSnapshot`, `RecordingResult` | Only recording snapshots have an open interval. Terminal states carry a matching outcome. Publication requires a file, and a failed publication with a retained file or written frames requires a problem description. |
 
 ### Capture configuration

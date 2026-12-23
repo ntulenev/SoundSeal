@@ -11,7 +11,7 @@ namespace SoundSeal.Analyzers;
 public sealed class XmlDocumentationAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(MissingDocumentation);
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [MissingDocumentation];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)

@@ -11,6 +11,11 @@ public sealed record RecordingResult
     /// <param name="problem">Interruption or storage error to show to the user.</param>
     /// <param name="published">Whether the final filename was published.</param>
     public RecordingResult(RecordingFile? path, FrameCount frames, RecordingProblem? problem, bool published)
+        : this(path, frames, problem, published, null)
+    { }
+
+    private RecordingResult(RecordingFile? path, FrameCount frames, RecordingProblem? problem,
+        bool published, IReadOnlyList<PublishedPart>? parts)
     {
         if (published)
         {
@@ -26,8 +31,9 @@ public sealed record RecordingResult
         Frames = frames;
         Problem = problem;
         Published = published;
-        PublishedFiles = published ? [path!] : [];
-        PublishedDurations = published ? [RecordingFormat.Duration(frames)] : [];
+        PublishedParts = parts ?? (published ? [new PublishedPart(path!, frames)] : []);
+        PublishedFiles = [.. PublishedParts.Select(part => part.File)];
+        PublishedDurations = [.. PublishedParts.Select(part => part.Duration)];
     }
 
     /// <summary>Location of the published file or a retained partial file.</summary>
@@ -45,18 +51,20 @@ public sealed record RecordingResult
     /// <summary>Whether the final filename was published.</summary>
     public bool Published { get; }
 
+    /// <summary>Playable parts in capture order, excluding retained partials.</summary>
+    public IReadOnlyList<PublishedPart> PublishedParts { get; }
+
     /// <summary>All independently playable audio files, in recording order.</summary>
-    public IReadOnlyList<RecordingFile> PublishedFiles { get; private init; }
+    public IReadOnlyList<RecordingFile> PublishedFiles { get; }
 
     /// <summary>Captured durations in publication order.</summary>
-    public IReadOnlyList<RecordingDuration> PublishedDurations { get; private init; }
+    public IReadOnlyList<RecordingDuration> PublishedDurations { get; }
 
     /// <summary>Compares the session outcome and ordered file links by value.</summary>
     /// <param name="other">The recording result to compare by value.</param>
     public bool Equals(RecordingResult? other) => other is not null && Path == other.Path
         && Frames == other.Frames && Problem == other.Problem && Published == other.Published
-        && PublishedFiles.SequenceEqual(other.PublishedFiles)
-        && PublishedDurations.SequenceEqual(other.PublishedDurations);
+        && PublishedParts.SequenceEqual(other.PublishedParts);
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -66,13 +74,9 @@ public sealed record RecordingResult
         hash.Add(Frames);
         hash.Add(Problem);
         hash.Add(Published);
-        foreach (var file in PublishedFiles)
+        foreach (var part in PublishedParts)
         {
-            hash.Add(file);
-        }
-        foreach (var duration in PublishedDurations)
-        {
-            hash.Add(duration);
+            hash.Add(part);
         }
 
         return hash.ToHashCode();
@@ -90,30 +94,24 @@ public sealed record RecordingResult
     {
         ArgumentNullException.ThrowIfNull(parts);
         var frames = 0L;
-        var files = new List<RecordingFile>();
-        var durations = new List<RecordingDuration>();
+        var playable = new List<PublishedPart>();
         RecordingResult? lastFile = null;
         RecordingProblem? failure = null;
         foreach (var part in parts)
         {
             ArgumentNullException.ThrowIfNull(part);
             frames = checked(frames + part.Frames.Value);
-            files.AddRange(part.PublishedFiles);
-            durations.AddRange(part.PublishedDurations);
+            playable.AddRange(part.PublishedParts);
             if (part.Path is not null)
             {
                 lastFile = part;
             }
 
-            failure ??= part.Problem;
+            failure = RecordingProblem.Combine(failure, part.Problem);
         }
 
-        var result = new RecordingResult(lastFile?.Path, frames, failure ?? problem, lastFile?.Published ?? false)
-        {
-            PublishedFiles = files.AsReadOnly(),
-            PublishedDurations = durations.AsReadOnly()
-        };
-        return problem is null ? result : result.WithCaptureProblem(problem);
+        return new RecordingResult(lastFile?.Path, frames, RecordingProblem.Combine(problem, failure),
+            lastFile?.Published ?? false, playable.AsReadOnly());
     }
 
     /// <summary>
@@ -126,12 +124,16 @@ public sealed record RecordingResult
     public RecordingResult WithCaptureProblem(RecordingProblem problem)
     {
         ArgumentNullException.ThrowIfNull(problem);
-        if (Problem?.Message.StartsWith(problem.Message, StringComparison.Ordinal) == true)
-        {
-            return this;
-        }
+        var detail = RecordingProblem.Combine(problem, Problem);
+        return detail == Problem ? this : this with { Problem = detail };
+    }
 
-        var detail = Problem is null ? problem : new RecordingProblem(problem.Message + " " + Problem.Message);
-        return this with { Problem = detail };
+    /// <summary>Appends a cleanup failure without losing published files.</summary>
+    /// <param name="problem">The failure reported when releasing resources.</param>
+    public RecordingResult WithCleanupProblem(RecordingProblem problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        var detail = RecordingProblem.Combine(Problem, problem);
+        return detail == Problem ? this : this with { Problem = detail };
     }
 }
