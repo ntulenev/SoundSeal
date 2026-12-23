@@ -8,7 +8,16 @@ namespace MeetingRecorder.ViewModels;
 /// <summary>One playable part in the saved recording list.</summary>
 /// <param name="Number">One-based position in recording order.</param>
 /// <param name="File">The published file used for copying and dragging.</param>
-internal sealed record SavedPart(int Number, RecordingFile File);
+/// <param name="Start">Position in the session, excluding pauses.</param>
+/// <param name="Length">Actual captured duration of the part.</param>
+internal sealed record SavedPart(int Number, RecordingFile File, TimeSpan Start, TimeSpan Length)
+{
+    /// <summary>Start and end on the captured audio timeline.</summary>
+    public string Range => $"{RecorderDisplay.Clock(Start)}  –  {RecorderDisplay.Clock(Start + Length)}";
+
+    /// <summary>Length of this part in minutes and seconds.</summary>
+    public string Duration => Length.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+}
 
 /// <summary>
 /// English feedback and action availability derived from one recorder snapshot.
@@ -29,8 +38,48 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     public bool ShowParts => Files.Count > 1 || (Files.Count > 0 && !CanCopyLink);
 
     /// <summary>Ordered rows with visible part numbers for long sessions.</summary>
-    public IReadOnlyList<SavedPart> Parts => ShowParts
-        ? [.. Files.Select((file, index) => new SavedPart(index + 1, file))] : [];
+    public IReadOnlyList<SavedPart> Parts {
+        get
+        {
+            if (!ShowParts)
+            {
+                return [];
+            }
+
+            var start = TimeSpan.Zero;
+            var rows = new SavedPart[Files.Count];
+            for (var index = 0; index < Files.Count; index++)
+            {
+                var duration = Durations[index].Value;
+                rows[index] = new SavedPart(index + 1, Files[index], start, duration);
+                start += duration;
+            }
+            return rows;
+        }
+    }
+
+    private IReadOnlyList<RecordingDuration> Durations { get; init; } = [];
+
+    /// <summary>Readable session identity from the original output filename.</summary>
+    public string SessionHeading {
+        get
+        {
+            var name = Files.Count > 0 ? Files[0].Name : null;
+            const string timestamp = "yyyy-MM-dd_HH-mm-ss";
+            const char modeSeparator = '-';
+            var separator = name?.IndexOf(modeSeparator, StringComparison.Ordinal) ?? -1;
+            var start = separator + 1;
+            if (name is null || separator <= 0 || name.Length < start + timestamp.Length
+                || !DateTime.TryParseExact(name.AsSpan(start, timestamp.Length), timestamp,
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            {
+                return ResultHeading;
+            }
+
+            var mode = name[..separator] == nameof(RecordingMode.Audio) ? "Computer audio" : name[..separator];
+            return string.Create(CultureInfo.InvariantCulture, $"{mode} · {time:dd MMM yyyy, HH:mm}");
+        }
+    }
 
     /// <summary>Whether a recording or a recovery path is available.</summary>
     public bool HasResult => File is not null || Files.Count > 0;
@@ -72,7 +121,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
         : "/SoundSeal;component/Assets/SoundSeal.ico";
 
     /// <summary>English status text for the current recorder state.</summary>
-    public string Status => State switch
+    public string Status => StatusMessage ?? State switch
     {
         RecorderState.Starting or RecorderState.Resuming => "Connecting to audio devices…",
         RecorderState.Pausing => "Pausing…",
@@ -84,7 +133,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     };
 
     /// <summary>Color used by the status indicator.</summary>
-    public string StatusColor => State switch
+    public string StatusColor => IsWarning ? "#F5C768" : State switch
     {
         RecorderState.Recording or RecorderState.Error => "#FF7975",
         RecorderState.Paused or RecorderState.Pausing => "#F5C768",
@@ -104,6 +153,50 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
 
     /// <summary>Logarithmically scaled playback meter position.</summary>
     public double ComputerLevel => Meter(Peaks.Computer.Value);
+
+    /// <summary>Highest active source drives the earcup when motion is enabled.</summary>
+    public double PeakLevel => Math.Max(MicrophoneLevel, ComputerLevel);
+
+    /// <summary>Left bar height in the original earcup artwork coordinates.</summary>
+    public double LeftBarHeight => BAR_BASE + (SIDE_BAR_RANGE * MicrophoneLevel);
+
+    /// <summary>Tallest bar follows the louder channel.</summary>
+    public double CenterBarHeight => BAR_BASE + (CENTER_BAR_RANGE * PeakLevel);
+
+    /// <summary>Right bar follows the computer audio meter.</summary>
+    public double RightBarHeight => BAR_BASE + (SIDE_BAR_RANGE * ComputerLevel);
+
+    /// <summary>Message with priority over the default recorder state.</summary>
+    internal string? StatusMessage { get; init; }
+
+    /// <summary>Whether the current message needs the user's attention.</summary>
+    public bool IsWarning { get; init; }
+
+    /// <summary>Current part position and approximate total session size.</summary>
+    public string SessionProgress { get; init; } = string.Empty;
+
+    internal static string Progress(TimeSpan elapsed, bool split, RecordingFileFormat format)
+    {
+        const int bitsPerByte = 8;
+        const int bytesPerMegabyte = 1_000_000;
+        var bits = format == RecordingFileFormat.Mp3 ? RecordingFormat.Mp3BitsPerSecond
+            : RecordingFormat.SampleRate * RecordingFormat.BitsPerSample * RecordingFormat.ChannelCount;
+        var size = elapsed.TotalSeconds * bits / bitsPerByte / bytesPerMegabyte;
+        var estimate = string.Create(CultureInfo.InvariantCulture, $"≈ {size:0.0} MB");
+        if (!split)
+        {
+            return $"Single file  ·  {estimate}";
+        }
+
+        var limit = RecordingFormat.PartDuration;
+        var number = (elapsed.Ticks / limit.Ticks) + 1;
+        var position = TimeSpan.FromTicks(elapsed.Ticks % limit.Ticks);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"Part {number}  ·  {position:mm\\:ss} / {limit:mm\\:ss}  ·  {estimate}");
+    }
+
+    internal static string Clock(TimeSpan time) => string.Create(CultureInfo.InvariantCulture,
+        $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}");
 
     /// <summary>
     /// Builds one display update from the current timeline, meters and any user notice.
@@ -129,16 +222,20 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
             detail = result.Problem + " " + outcome;
         }
 
-        return new(snapshot.State, string.Create(CultureInfo.InvariantCulture,
-            $"{(int)elapsed.Value.TotalHours:00}:{elapsed.Value.Minutes:00}:{elapsed.Value.Seconds:00}"),
+        return new(snapshot.State, Clock(elapsed.Value),
             snapshot.State == RecorderState.Recording ? peaks : default, result?.Path, detail,
-            result is { Published: true, Path: not null }, result?.PublishedFiles ?? []);
+            result is { Published: true, Path: not null }, result?.PublishedFiles ?? [])
+        {
+            Durations = result?.PublishedDurations ?? []
+        };
     }
 
     internal static double ScalePeak(float peak) => peak > 0
         ? Math.Clamp(1 + (AMPLITUDE_TO_DECIBELS * Math.Log10(peak) / METER_DECIBEL_RANGE), 0, 1) : 0;
 
-    internal static string DescribePeak(float peak) => peak >= SIGNAL_DETECTION_THRESHOLD ? "Signal detected" : "Silent";
+    internal static bool HasSignal(float peak) => peak >= SIGNAL_DETECTION_THRESHOLD;
+
+    internal static string DescribePeak(float peak) => HasSignal(peak) ? "Signal detected" : "Silent";
 
     private double Meter(float peak) => State == RecorderState.Recording ? ScalePeak(peak) : 0;
 
@@ -157,6 +254,9 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
         return "Idle";
     }
 
+    private const int BAR_BASE = 52;
+    private const int SIDE_BAR_RANGE = 125;
+    private const int CENTER_BAR_RANGE = 186;
     private const int AMPLITUDE_TO_DECIBELS = 20;
     private const int METER_DECIBEL_RANGE = 60;
     private const float SIGNAL_DETECTION_THRESHOLD = 0.001f;

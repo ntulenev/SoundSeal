@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
@@ -30,8 +32,8 @@ internal partial class SoundCheckDialog : Window
         _output = output?.Id;
         MicrophonePanel.Visibility = microphone is null ? Visibility.Collapsed : Visibility.Visible;
         OutputPanel.Visibility = output is null ? Visibility.Collapsed : Visibility.Visible;
-        MicrophoneName.Text = $"Microphone · {microphone?.Name}";
-        OutputName.Text = $"Computer audio · {output?.Name}";
+        MicrophoneName.Text = microphone?.Name.Value;
+        OutputName.Text = output?.Name.Value;
         Instructions.Text = (output is null ? "" : "A short tone will play on the selected output. ")
             + (microphone is null ? "The check captures five seconds of computer audio." : "Speak for five seconds after starting the check.");
     }
@@ -78,7 +80,7 @@ internal partial class SoundCheckDialog : Window
             else
             {
                 _sample = null;
-                Status.Text = "Checking sound…";
+                Instructions.Text = _microphone is null ? "Checking computer audio…" : "Speak into your microphone now.";
                 UpdatePeaks(default);
                 var progress = new Progress<Levels>(levels =>
                 {
@@ -87,8 +89,8 @@ internal partial class SoundCheckDialog : Window
                         UpdatePeaks(levels);
                     }
                 });
-                _sample = await _check.CaptureAsync(_microphone, _output, progress, operation.Token);
-                Status.Text = "Check complete. Listen to the sample to verify the sound.";
+                _sample = await CaptureSampleAsync(progress, operation.Token);
+                ShowResult();
             }
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
@@ -98,6 +100,7 @@ internal partial class SoundCheckDialog : Window
         catch (RecordingException ex)
         {
             LogCheckFailure(_logger, ex);
+            Instructions.Text = "Check your devices and try again.";
             Status.Text = ex.Message;
         }
         finally
@@ -124,8 +127,47 @@ internal partial class SoundCheckDialog : Window
     [LoggerMessage(1, LogLevel.Error, "Sound check failed.")]
     private static partial void LogCheckFailure(ILogger logger, Exception exception);
 
+    private async Task<byte[]> CaptureSampleAsync(IProgress<Levels> progress, CancellationToken cancellationToken)
+    {
+        var elapsed = Stopwatch.StartNew();
+        var countdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        void UpdateCountdown(object? sender, EventArgs e)
+        {
+            var remaining = RecordingFormat.SoundCheckSeconds - (int)elapsed.Elapsed.TotalSeconds;
+            Status.Text = remaining > 0 ? $"Checking sound… {remaining} s" : "Finishing check…";
+        }
+
+        countdown.Tick += UpdateCountdown;
+        UpdateCountdown(null, EventArgs.Empty);
+        countdown.Start();
+        try
+        {
+            return await _check.CaptureAsync(_microphone, _output, progress, cancellationToken);
+        }
+        finally
+        {
+            countdown.Stop();
+            countdown.Tick -= UpdateCountdown;
+        }
+    }
+
+    private void ShowResult()
+    {
+        var missingMic = _microphone is not null && !RecorderDisplay.HasSignal(_peaks.Microphone.Value);
+        var missingOutput = _output is not null && !RecorderDisplay.HasSignal(_peaks.Computer.Value);
+        Instructions.Text = missingMic || missingOutput ? "Some audio was missing." : "All selected sources have a signal.";
+        Status.Text = (missingMic, missingOutput) switch
+        {
+            (true, true) => "Check both devices and try again.",
+            (true, false) => "Check your microphone selection and mute button, then try again.",
+            (false, true) => "Check your playback device and volume, then try again.",
+            _ => "Listen to the sample to verify the sound."
+        };
+    }
+
     private void UpdatePeaks(Levels levels)
     {
+        _peaks = levels;
         ShowPeak(MicrophonePeak, MicrophoneSignal, levels.Microphone.Value);
         ShowPeak(OutputPeak, OutputSignal, levels.Computer.Value);
     }
@@ -140,6 +182,7 @@ internal partial class SoundCheckDialog : Window
     private readonly ILogger<SoundCheckDialog> _logger;
     private readonly EndpointId? _microphone;
     private readonly EndpointId? _output;
+    private Levels _peaks;
     private CancellationTokenSource? _operation;
     private byte[]? _sample;
     private bool _closing;

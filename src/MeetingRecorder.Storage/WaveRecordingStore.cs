@@ -27,10 +27,9 @@ public sealed class WaveRecordingStore : IRecordingStore
 
         return Task.Run<IRecordingDestination>(() => settings.Layout == RecordingLayout.QuarterHourParts
             ? new SegmentedFileDestination(settings.Folder, settings.Mode, DateTime.Now,
-                new FrameCount((long)_partDuration.TotalSeconds * RecordingFormat.SampleRate), _logger, settings.Format)
+                new FrameCount(RecordingFormat.PartDuration.Ticks / RecordingFormat.TicksPerFrame), _logger, settings.Format)
             : FileDestination.Create(settings.Folder, DateTime.Now, _logger, settings.Mode, settings.Format), cancellationToken);
     }
 
     private readonly ILogger<WaveRecordingStore> _logger;
-    private static readonly TimeSpan _partDuration = TimeSpan.FromMinutes(15);
 }

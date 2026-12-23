@@ -27,6 +27,7 @@ public sealed record RecordingResult
         Problem = problem;
         Published = published;
         PublishedFiles = published ? [path!] : [];
+        PublishedDurations = published ? [RecordingFormat.Duration(frames)] : [];
     }
 
     /// <summary>Location of the published file or a retained partial file.</summary>
@@ -47,11 +48,15 @@ public sealed record RecordingResult
     /// <summary>All independently playable audio files, in recording order.</summary>
     public IReadOnlyList<RecordingFile> PublishedFiles { get; private init; }
 
+    /// <summary>Captured durations in publication order.</summary>
+    public IReadOnlyList<RecordingDuration> PublishedDurations { get; private init; }
+
     /// <summary>Compares the session outcome and ordered file links by value.</summary>
     /// <param name="other">The recording result to compare by value.</param>
     public bool Equals(RecordingResult? other) => other is not null && Path == other.Path
         && Frames == other.Frames && Problem == other.Problem && Published == other.Published
-        && PublishedFiles.SequenceEqual(other.PublishedFiles);
+        && PublishedFiles.SequenceEqual(other.PublishedFiles)
+        && PublishedDurations.SequenceEqual(other.PublishedDurations);
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -64,6 +69,10 @@ public sealed record RecordingResult
         foreach (var file in PublishedFiles)
         {
             hash.Add(file);
+        }
+        foreach (var duration in PublishedDurations)
+        {
+            hash.Add(duration);
         }
 
         return hash.ToHashCode();
@@ -82,6 +91,7 @@ public sealed record RecordingResult
         ArgumentNullException.ThrowIfNull(parts);
         var frames = 0L;
         var files = new List<RecordingFile>();
+        var durations = new List<RecordingDuration>();
         RecordingResult? lastFile = null;
         RecordingProblem? failure = null;
         foreach (var part in parts)
@@ -89,6 +99,7 @@ public sealed record RecordingResult
             ArgumentNullException.ThrowIfNull(part);
             frames = checked(frames + part.Frames.Value);
             files.AddRange(part.PublishedFiles);
+            durations.AddRange(part.PublishedDurations);
             if (part.Path is not null)
             {
                 lastFile = part;
@@ -99,7 +110,8 @@ public sealed record RecordingResult
 
         var result = new RecordingResult(lastFile?.Path, frames, failure ?? problem, lastFile?.Published ?? false)
         {
-            PublishedFiles = files.AsReadOnly()
+            PublishedFiles = files.AsReadOnly(),
+            PublishedDurations = durations.AsReadOnly()
         };
         return problem is null ? result : result.WithCaptureProblem(problem);
     }

@@ -71,9 +71,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (CanEdit && Enum.IsDefined(value))
+            if (CanEdit && Enum.IsDefined(value) && SetProperty(ref field, value))
             {
-                _ = SetProperty(ref field, value);
+                OnPropertyChanged(nameof(ResultFooter));
             }
         }
     } = RecordingFileFormat.Mp3;
@@ -85,9 +85,9 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (CanEdit)
+            if (CanEdit && SetProperty(ref field, value))
             {
-                _ = SetProperty(ref field, value);
+                OnPropertyChanged(nameof(ResultFooter));
             }
         }
     } = true;
@@ -136,7 +136,8 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             ArgumentNullException.ThrowIfNull(value);
             if (SetProperty(ref field, value))
             {
-                OnPropertyChanged(nameof(CanStart));
+                FileActionStatus = string.Empty;
+                Refresh();
             }
         }
     } = Path.Combine(Environment.GetFolderPath(
@@ -151,11 +152,40 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>Whether to show the previous session's output.</summary>
     public bool ShowResults => Display.HasResult && !_editingSettings;
 
-    /// <summary>Whether to show destination and format settings.</summary>
-    public bool ShowOutputSettings => !ShowResults;
+    /// <summary>Both source and output controls yield to saved recordings.</summary>
+    public bool ShowSetup => !ShowResults;
 
-    /// <summary>Reserves space for parts and recovery details when needed.</summary>
-    public bool ShowSources => !ShowResults || (Display.CanClear && !Display.ShowParts);
+    /// <summary>Settings that will be used if the user records again.</summary>
+    public string ResultFooter {
+        get
+        {
+            if (FileActionStatus.Length != 0)
+            {
+                return FileActionStatus;
+            }
+            if (!CanStart)
+            {
+                return "Open Recording settings to check the devices and folder.";
+            }
+            var mode = Mode == RecordingMode.Audio ? "Computer audio" : Mode.ToString();
+            var format = Format == RecordingFileFormat.Mp3 ? "MP3" : "WAV";
+            var layout = SplitRecording ? "15-min parts" : "Single file";
+            return $"Next recording  ·  {mode}  ·  {format}  ·  {layout}";
+        }
+    }
+
+    /// <summary>Whether to highlight the microphone selector.</summary>
+    public bool MissingMicrophone => CanEdit && UsesMicrophone && Microphone is null;
+
+    /// <summary>Whether to highlight the playback selector.</summary>
+    public bool MissingOutput => CanEdit && UsesOutput && Output is null;
+
+    /// <summary>Whether the current path is suitable for the folder launcher.</summary>
+    public bool ValidFolder => RecordingFolder.TryParse(Folder, out _);
+
+    /// <summary>Guidance shown next to the editable destination.</summary>
+    public string FolderHint => CanEdit && !ValidFolder
+        ? @"Enter a full path such as C:\Recordings or choose Browse." : string.Empty;
 
     /// <summary>Switches between saved files and setup without losing either.</summary>
     internal void ToggleSettings()
@@ -164,6 +194,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         {
             _editingSettings = !_editingSettings;
             FileActionStatus = string.Empty;
+            Refresh();
             UpdateResultVisibility();
         }
     }
@@ -174,7 +205,14 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// </summary>
     public string FileActionStatus {
         get;
-        private set => SetProperty(ref field, value);
+        private set
+        {
+            _feedbackUntil = Environment.TickCount64 + (long)_feedbackDuration.TotalMilliseconds;
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(ResultFooter));
+            }
+        }
     } = string.Empty;
 
     /// <summary>Whether the recording settings can currently be changed.</summary>
@@ -186,7 +224,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Whether the selected mode has its required sources and a valid destination folder.
     /// </summary>
-    public bool CanStart => CanCheckSound && RecordingFolder.TryParse(Folder, out _);
+    public bool CanStart => CanCheckSound && ValidFolder;
 
     private bool IsRefreshing { get; set; }
 
@@ -278,22 +316,15 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         return ShowTransitionAsync(_recorder.ClearAsync(cancellationToken), cancellationToken);
     }
 
-    /// <summary>
-    /// Copies a link to the published recording and updates the clipboard status.
-    /// </summary>
-    internal void CopyRecordingLink()
-    {
-        if (Display is not { CanCopyLink: true, File: { } file })
-        {
-            return;
-        }
-
-        CopyRecordingLink(file);
-    }
-
     /// <summary>Copies a specific published part selected in the result list.</summary>
     /// <param name="file">The published recording file.</param>
-    internal void CopyRecordingLink(RecordingFile file)
+    internal void CopyRecordingLink(RecordingFile file) => CopyText(file, link: true);
+
+    /// <summary>Copies the native path of a published recording.</summary>
+    /// <param name="file">The selected published file.</param>
+    internal void CopyPath(RecordingFile file) => CopyText(file, link: false);
+
+    private void CopyText(RecordingFile file, bool link)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!Display.Files.Contains(file))
@@ -303,12 +334,42 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
         try
         {
-            _clipboard.Copy(file);
-            FileActionStatus = "Link copied.";
+            if (link)
+            {
+                _clipboard.Copy(file);
+                FileActionStatus = "Link copied.";
+            }
+            else
+            {
+                _clipboard.CopyPath(file);
+                FileActionStatus = "Path copied.";
+            }
         }
         catch (RecordingException ex)
         {
-            LogFileActionFailure(_logger, ex, "CopyLink", file.Value);
+            LogFileActionFailure(_logger, ex, link ? "CopyLink" : "CopyPath", file.Value);
+            FileActionStatus = ex.Message;
+        }
+    }
+
+    /// <summary>Copies one selected file or all published parts for pasting.</summary>
+    /// <param name="part">The selected file, or null for the full recording.</param>
+    internal void CopyFiles(RecordingFile? part)
+    {
+        if (CreateDragData(part) is not { } data)
+        {
+            return;
+        }
+
+        try
+        {
+            _clipboard.CopyFiles(data);
+            FileActionStatus = part is null && Display.Files.Count > 1
+                ? $"{Display.Files.Count} files copied." : "File copied.";
+        }
+        catch (RecordingException ex)
+        {
+            LogFileActionFailure(_logger, ex, "CopyFiles", part?.Value ?? Display.ResultFolder ?? Folder);
             FileActionStatus = ex.Message;
         }
     }
@@ -340,7 +401,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             var file = files[i];
             if (!File.Exists(file.Value))
             {
-                FileActionStatus = $"Cannot drag the recording. File unavailable: {file.Name}";
+                FileActionStatus = $"File unavailable: {file.Name}";
                 return null;
             }
             paths[i] = file.Value;
@@ -444,18 +505,125 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     private RecorderDisplay ReadDisplay()
     {
         var snapshot = _recorder.Snapshot;
-        var notice = HasDeviceList && _notice.Length == 0 && snapshot.State is RecorderState.Ready or RecorderState.Saved
-            ? MissingDeviceNotice() : _notice;
-        return RecorderDisplay.From(snapshot, _recorder.Elapsed, _recorder.Levels, notice);
+        var setup = snapshot.State == RecorderState.Ready || (_editingSettings && snapshot.State == RecorderState.Saved);
+        var notice = setup && HasDeviceList && !IsRefreshing && _notice.Length == 0 ? MissingDeviceNotice() : _notice;
+        var elapsed = _recorder.Elapsed;
+        var display = RecorderDisplay.From(snapshot, elapsed, _recorder.Levels, notice);
+        if (!display.CanPause)
+        {
+            _silentSince = null;
+        }
+        if (display.CanFinish)
+        {
+            return MonitorRecording(display, elapsed.Value);
+        }
+
+        if (setup)
+        {
+            var message = SetupMessage();
+            return display with
+            {
+                StatusMessage = message ?? "Ready",
+                Elapsed = RecorderDisplay.Clock(TimeSpan.Zero),
+                IsWarning = message is not null && !IsRefreshing
+            };
+        }
+        return display;
     }
 
-    private void OnTick(object? sender, EventArgs e) => Refresh(timerTick: true);
+    private string? SetupMessage()
+    {
+        if (IsRefreshing)
+        {
+            return "Checking devices…";
+        }
+        if (_notice.Length > 0)
+        {
+            return "Check audio devices";
+        }
+        if (UsesMicrophone && Microphone is null)
+        {
+            return UsesOutput && Output is null ? "Connect audio devices" : "Choose a microphone";
+        }
+        if (UsesOutput && Output is null)
+        {
+            return "Choose a playback device";
+        }
+        return ValidFolder ? null : "Choose a recording folder";
+    }
+
+    private RecorderDisplay MonitorRecording(RecorderDisplay display, TimeSpan elapsed)
+    {
+        var peaks = display.Peaks;
+        var signal = (UsesMicrophone && RecorderDisplay.HasSignal(peaks.Microphone.Value))
+            || (UsesOutput && RecorderDisplay.HasSignal(peaks.Computer.Value));
+        if (!display.CanPause || signal || peaks.MicrophoneRecovering)
+        {
+            _silentSince = null;
+        }
+        else
+        {
+            _silentSince ??= elapsed;
+        }
+        var silent = _silentSince is { } start && elapsed - start >= _silenceDelay;
+        return display with
+        {
+            StatusMessage = _lowSpace ? $"{display.State} · Low disk space" : silent ? "Recording · No signal" : null,
+            IsWarning = silent || _lowSpace || peaks.MicrophoneRecovering,
+            SessionProgress = RecorderDisplay.Progress(elapsed, SplitRecording, Format),
+            Detail = _lowSpace ? "Less than 100 MB free. Finish soon to avoid losing audio."
+                : silent ? "No signal for 15 seconds. Check your devices and mute settings." : display.Detail
+        };
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (FileActionStatus.Length != 0 && Environment.TickCount64 >= _feedbackUntil)
+        {
+            FileActionStatus = string.Empty;
+        }
+        Refresh(timerTick: true);
+        if (!Display.CanFinish)
+        {
+            return;
+        }
+        if (_spaceCheck is { IsCompletedSuccessfully: true } check)
+        {
+            _lowSpace = check.Result;
+            _spaceCheck = null;
+        }
+        if (Environment.TickCount64 >= _nextSpaceCheck && _spaceCheck is null)
+        {
+            var folder = Folder;
+            _nextSpaceCheck = Environment.TickCount64 + (long)_spaceInterval.TotalMilliseconds;
+            _spaceCheck = Task.Run(() => IsSpaceLow(folder));
+        }
+    }
+
+    private static bool IsSpaceLow(string folder)
+    {
+        try
+        {
+            const int driveRootLength = 3;
+            if (Path.GetPathRoot(folder) is not { Length: driveRootLength } root)
+            {
+                return false;
+            }
+            var drive = new DriveInfo(root);
+            return drive.DriveType is DriveType.Fixed or DriveType.Removable
+                && drive.AvailableFreeSpace < LOW_SPACE_BYTES;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // A space estimate is optional. The writer reports any actual I/O failure.
+            return false;
+        }
+    }
 
     private void UpdateResultVisibility()
     {
         OnPropertyChanged(nameof(ShowResults));
-        OnPropertyChanged(nameof(ShowOutputSettings));
-        OnPropertyChanged(nameof(ShowSources));
+        OnPropertyChanged(nameof(ShowSetup));
     }
 
     private void Refresh(bool timerTick = false)
@@ -466,6 +634,12 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         if (previous.State != Display.State || previous.HasResult != Display.HasResult
             || previous.ShowParts != Display.ShowParts)
         {
+            if (Display.CanEdit)
+            {
+                _lowSpace = false;
+                _nextSpaceCheck = 0;
+                _spaceCheck = null;
+            }
             _editingSettings = false;
             UpdateResultVisibility();
         }
@@ -474,14 +648,28 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IconPath));
         }
 
-        if (changed || !timerTick)
+        if (!timerTick || (changed && previous.State != Display.State))
         {
             OnPropertyChanged(nameof(CanEdit));
             OnPropertyChanged(nameof(CanCheckSound));
             OnPropertyChanged(nameof(CanStart));
+            OnPropertyChanged(nameof(MissingMicrophone));
+            OnPropertyChanged(nameof(MissingOutput));
+            OnPropertyChanged(nameof(ResultFooter));
+            OnPropertyChanged(nameof(ValidFolder));
+            OnPropertyChanged(nameof(FolderHint));
         }
     }
 
+    private const long LOW_SPACE_BYTES = 100_000_000;
+    private static readonly TimeSpan _feedbackDuration = TimeSpan.FromSeconds(5);
+    private long _feedbackUntil;
+    private static readonly TimeSpan _silenceDelay = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan _spaceInterval = TimeSpan.FromSeconds(30);
+    private TimeSpan? _silentSince;
+    private long _nextSpaceCheck;
+    private bool _lowSpace;
+    private Task<bool>? _spaceCheck;
     private readonly IRecorder _recorder;
     private readonly IDeviceCatalog _devices;
     private readonly IUiTimer _timer;

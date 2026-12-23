@@ -31,8 +31,9 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Content" Value="{x:Null}"><Setter TargetName="Glyph" Property="Margin" Value="0"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Hover}"/></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource Bright}"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".75"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".45"/></Trigger>
                     </ControlTemplate.Triggers>
@@ -123,6 +124,7 @@
         </Setter>
     </Style>
     <Style TargetType="TextBox">
+        <Setter Property="BorderBrush" Value="{StaticResource Rule}"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Foreground" Value="{StaticResource Bright}"/>
         <Setter Property="CaretBrush" Value="{StaticResource Accent}"/>
@@ -131,12 +133,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Outline" CornerRadius="7" Background="{StaticResource Field}" Padding="8,4"
-                            BorderThickness="1" BorderBrush="{StaticResource Rule}">
+                            BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                         <ScrollViewer x:Name="PART_ContentHost"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="Invalid">
+                            <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Warning}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -144,13 +149,14 @@
         </Setter>
     </Style>
     <Style TargetType="ComboBox">
+        <Setter Property="BorderBrush" Value="{StaticResource Rule}"/>
         <Setter Property="MinHeight" Value="36"/>
         <Setter Property="Foreground" Value="{StaticResource Bright}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
-                        <ToggleButton x:Name="Toggle" BorderBrush="{StaticResource Rule}" Focusable="False" ClickMode="Press"
+                        <ToggleButton x:Name="Toggle" BorderBrush="{TemplateBinding BorderBrush}" Focusable="False" ClickMode="Press"
                                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                       AutomationProperties.Name="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(AutomationProperties.Name)}"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
@@ -248,21 +254,9 @@
                     <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
                     <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
                 </MultiDataTrigger.Conditions>
-                <MultiDataTrigger.EnterActions>
-                    <BeginStoryboard Name="Equalizer">
-                        <Storyboard RepeatBehavior="Forever">
-                            <DoubleAnimation Storyboard.TargetName="LeftBar" Storyboard.TargetProperty="Height"
-                                             From="64" To="155" Duration="0:0:0.36" AutoReverse="True" RepeatBehavior="Forever"/>
-                            <DoubleAnimation Storyboard.TargetName="CenterBar" Storyboard.TargetProperty="Height"
-                                             From="215" To="110" Duration="0:0:0.29" AutoReverse="True" RepeatBehavior="Forever"/>
-                            <DoubleAnimation Storyboard.TargetName="RightBar" Storyboard.TargetProperty="Height"
-                                             From="85" To="170" Duration="0:0:0.25" AutoReverse="True" RepeatBehavior="Forever"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </MultiDataTrigger.EnterActions>
-                <MultiDataTrigger.ExitActions>
-                    <RemoveStoryboard BeginStoryboardName="Equalizer"/>
-                </MultiDataTrigger.ExitActions>
+                <Setter TargetName="LeftBar" Property="Height" Value="{Binding Display.LeftBarHeight}"/>
+                <Setter TargetName="CenterBar" Property="Height" Value="{Binding Display.CenterBarHeight}"/>
+                <Setter TargetName="RightBar" Property="Height" Value="{Binding Display.RightBarHeight}"/>
             </MultiDataTrigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
