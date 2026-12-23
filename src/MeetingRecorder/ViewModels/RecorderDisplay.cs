@@ -16,7 +16,7 @@ internal sealed record SavedPart(int Number, RecordingFile File, TimeSpan Start,
     public string Range => $"{RecorderDisplay.Clock(Start)}  –  {RecorderDisplay.Clock(Start + Length)}";
 
     /// <summary>Length of this part in minutes and seconds.</summary>
-    public string Duration => Length.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+    public string Duration => RecorderDisplay.PartClock(Length);
 }
 
 /// <summary>
@@ -175,25 +175,34 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     /// <summary>Current part position and approximate total session size.</summary>
     public string SessionProgress { get; init; } = string.Empty;
 
-    internal static string Progress(TimeSpan elapsed, bool split, RecordingFileFormat format)
+    internal static string Progress(TimeSpan elapsed, RecordingLayout layout, RecordingFileFormat format,
+        bool smartSplit, ActivePart? part, bool paused = false)
     {
         const int bitsPerByte = 8;
         const int bytesPerMegabyte = 1_000_000;
+        const string approximateTime = "~";
         var bits = format == RecordingFileFormat.Mp3 ? RecordingFormat.Mp3BitsPerSecond
             : RecordingFormat.SampleRate * RecordingFormat.BitsPerSample * RecordingFormat.ChannelCount;
         var size = elapsed.TotalSeconds * bits / bitsPerByte / bytesPerMegabyte;
         var estimate = string.Create(CultureInfo.InvariantCulture, $"≈ {size:0.0} MB");
-        if (!split)
+        if (RecordingFormat.TargetDuration(layout) is not { } target)
         {
             return $"Single file  ·  {estimate}";
         }
 
-        var limit = RecordingFormat.PartDuration;
-        var number = (elapsed.Ticks / limit.Ticks) + 1;
-        var position = TimeSpan.FromTicks(elapsed.Ticks % limit.Ticks);
-        return string.Create(CultureInfo.InvariantCulture,
-            $"Part {number}  ·  {position:mm\\:ss} / {limit:mm\\:ss}  ·  {estimate}");
+        var number = part?.Number ?? 1;
+        var start = part is null ? TimeSpan.Zero : RecordingFormat.Duration(part.Start).Value;
+        var position = elapsed > start ? elapsed - start : TimeSpan.Zero;
+        var clock = PartClock(position);
+        var limit = PartClock(target);
+        var progress = smartSplit && !paused && position >= target - RecordingFormat.SplitTolerance
+            ? $"{clock}  ·  Waiting for a pause"
+            : $"{clock} / {(smartSplit ? approximateTime : string.Empty)}{limit}";
+        return $"Part {number}  ·  {progress}  ·  {estimate}";
     }
+
+    internal static string PartClock(TimeSpan time) => string.Create(CultureInfo.InvariantCulture,
+        $"{(int)time.TotalMinutes:00}:{time.Seconds:00}");
 
     internal static string Clock(TimeSpan time) => string.Create(CultureInfo.InvariantCulture,
         $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}");

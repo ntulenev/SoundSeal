@@ -13,6 +13,33 @@ public sealed partial class RecorderViewModelTests
 {
     [Trait("Category", "Unit")]
     [Theory]
+    [InlineData(RecordingLayout.SingleFile, false)]
+    [InlineData(RecordingLayout.TenMinuteParts, false)]
+    [InlineData(RecordingLayout.HalfHourParts, true)]
+    [InlineData(RecordingLayout.HourlyParts, true)]
+    public Task StartPinsTheChosenLayoutAndSplitPolicy(RecordingLayout layout, bool smart) =>
+        TestDeadline.Run(async token =>
+        {
+            var recorder = ReadyRecorder();
+            using var model = new RecorderViewModel(recorder.Object, Mock.Of<IDeviceCatalog>(), new TestTimer(),
+                new FolderLauncher(), Mock.Of<IRecordingStorageInfo>(), new RecordingLinkClipboard(_ => Assert.Fail()),
+                new TestLogger<RecorderViewModel>())
+            {
+                Mode = RecordingMode.Dictaphone,
+                Microphone = new Endpoint("mic", "USB microphone", true),
+                Folder = @"C:\Recordings",
+                Layout = layout,
+                SmartSplit = smart
+            };
+            var expected = new RecordingSettings("mic", null, model.Folder, RecordingMode.Dictaphone,
+                layout, RecordingFileFormat.Mp3, smart);
+            recorder.Setup(r => r.StartAsync(expected, token)).Returns(Task.CompletedTask);
+            await model.StartAsync(token);
+            recorder.Verify(r => r.StartAsync(expected, token), Times.Once);
+        });
+
+    [Trait("Category", "Unit")]
+    [Theory]
     [InlineData(RecordingMode.Meeting, 0, 0)]
     [InlineData(RecordingMode.Audio, 0.6f, 0)]
     [InlineData(RecordingMode.Dictaphone, 0, 0.6f)]
@@ -119,6 +146,7 @@ public sealed partial class RecorderViewModelTests
         Assert.Equal(2, rows.Count);
         Assert.Equal("00:15:00  –  00:22:18", rows[1].Range);
         Assert.Equal("07:18", rows[1].Duration);
+        Assert.Equal("60:14", new SavedPart(1, rows[0].File, TimeSpan.Zero, TimeSpan.FromSeconds(3614)).Duration);
         Assert.Contains("Part-0003.mp3.partial", display.Detail, StringComparison.Ordinal);
     }
 
@@ -127,9 +155,22 @@ public sealed partial class RecorderViewModelTests
     public void SessionProgressUsesActiveTimeAndTheEncoderBitRate()
     {
         Assert.Equal("Part 2  ·  00:00 / 15:00  ·  ≈ 5.4 MB",
-            RecorderDisplay.Progress(TimeSpan.FromMinutes(15), true, RecordingFileFormat.Mp3));
+            RecorderDisplay.Progress(TimeSpan.FromMinutes(15), RecordingLayout.QuarterHourParts,
+                RecordingFileFormat.Mp3, false, new ActivePart(2, 900 * RecordingFormat.SampleRate)));
         Assert.Equal("Single file  ·  ≈ 28.8 MB",
-            RecorderDisplay.Progress(TimeSpan.FromMinutes(15), false, RecordingFileFormat.Wav));
+            RecorderDisplay.Progress(TimeSpan.FromMinutes(15), RecordingLayout.SingleFile,
+                RecordingFileFormat.Wav, false, null));
+        Assert.Equal("Part 2  ·  00:11 / ~15:00  ·  ≈ 5.4 MB",
+            RecorderDisplay.Progress(TimeSpan.FromMinutes(15), RecordingLayout.QuarterHourParts,
+                RecordingFileFormat.Mp3, true, new ActivePart(2, 889 * RecordingFormat.SampleRate)));
+        Assert.Equal("Part 1  ·  60:14  ·  Waiting for a pause  ·  ≈ 21.7 MB",
+            RecorderDisplay.Progress(TimeSpan.FromSeconds(3614), RecordingLayout.HourlyParts,
+                RecordingFileFormat.Mp3, true, new ActivePart(1, 0)));
+        Assert.Equal("Part 1  ·  60:14 / ~60:00  ·  ≈ 21.7 MB",
+            RecorderDisplay.Progress(TimeSpan.FromSeconds(3614), RecordingLayout.HourlyParts,
+                RecordingFileFormat.Mp3, true, new ActivePart(1, 0), paused: true));
+        Assert.Contains("00:00 / 60:00", RecorderDisplay.Progress(TimeSpan.Zero, RecordingLayout.HourlyParts,
+            RecordingFileFormat.Mp3, false, new ActivePart(1, 0)), StringComparison.Ordinal);
         Assert.Equal("25:10:00", RecorderDisplay.Clock(TimeSpan.FromMinutes(1510)));
     }
 }
