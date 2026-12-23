@@ -14,7 +14,7 @@ public sealed class RequiredLoggerAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(_requiredLogger, _validateLogger, _noNullLogger);
+        [_requiredLogger, _validateLogger, _noNullLogger];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)

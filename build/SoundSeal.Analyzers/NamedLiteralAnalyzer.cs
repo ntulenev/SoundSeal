@@ -16,7 +16,7 @@ public sealed class NamedLiteralAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(InlineLiteral);
+        [InlineLiteral];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)

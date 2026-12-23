@@ -15,7 +15,7 @@ public sealed class XmlDocumentationStyleAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(_parameterDocumentation, _documentationLayout);
+        [_parameterDocumentation, _documentationLayout];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
