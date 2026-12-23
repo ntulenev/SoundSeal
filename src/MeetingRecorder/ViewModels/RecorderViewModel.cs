@@ -148,6 +148,26 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <summary>Changes only when the taskbar needs different artwork.</summary>
     public string IconPath => Display.IconPath;
 
+    /// <summary>Whether to show the previous session's output.</summary>
+    public bool ShowResults => Display.HasResult && !_editingSettings;
+
+    /// <summary>Whether to show destination and format settings.</summary>
+    public bool ShowOutputSettings => !ShowResults;
+
+    /// <summary>Reserves space for parts and recovery details when needed.</summary>
+    public bool ShowSources => !ShowResults || (Display.CanClear && !Display.ShowParts);
+
+    /// <summary>Switches between saved files and setup without losing either.</summary>
+    internal void ToggleSettings()
+    {
+        if (Display.HasResult)
+        {
+            _editingSettings = !_editingSettings;
+            FileActionStatus = string.Empty;
+            UpdateResultVisibility();
+        }
+    }
+
     /// <summary>
     /// Feedback from opening the recording folder, copying a link or dragging a
     /// recording.
@@ -337,7 +357,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     {
         try
         {
-            if (Display.File is { } file)
+            if (ShowResults && Display.File is { } file)
             {
                 _folders.Open(file);
             }
@@ -431,10 +451,24 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
     private void OnTick(object? sender, EventArgs e) => Refresh(timerTick: true);
 
+    private void UpdateResultVisibility()
+    {
+        OnPropertyChanged(nameof(ShowResults));
+        OnPropertyChanged(nameof(ShowOutputSettings));
+        OnPropertyChanged(nameof(ShowSources));
+    }
+
     private void Refresh(bool timerTick = false)
     {
         var oldIcon = IconPath;
+        var previous = Display;
         var changed = SetProperty(ref _display, ReadDisplay(), nameof(Display));
+        if (previous.State != Display.State || previous.HasResult != Display.HasResult
+            || previous.ShowParts != Display.ShowParts)
+        {
+            _editingSettings = false;
+            UpdateResultVisibility();
+        }
         if (oldIcon != IconPath)
         {
             OnPropertyChanged(nameof(IconPath));
@@ -456,4 +490,5 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     private readonly ILogger<RecorderViewModel> _logger;
     private string _notice = string.Empty;
     private RecorderDisplay _display;
+    private bool _editingSettings;
 }
