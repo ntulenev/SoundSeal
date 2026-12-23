@@ -1,8 +1,14 @@
 using System.Globalization;
+using System.IO;
 
 using MeetingRecorder.Domain;
 
 namespace MeetingRecorder.ViewModels;
+
+/// <summary>One playable part in the saved recording list.</summary>
+/// <param name="Number">One-based position in recording order.</param>
+/// <param name="File">The published file used for copying and dragging.</param>
+internal sealed record SavedPart(int Number, RecordingFile File);
 
 /// <summary>
 /// English feedback and action availability derived from one recorder snapshot.
@@ -22,8 +28,22 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     /// <summary>Whether a chronological list is needed for the published files.</summary>
     public bool ShowParts => Files.Count > 1 || (Files.Count > 0 && !CanCopyLink);
 
-    /// <summary>Whether to show a single file or recovery path.</summary>
+    /// <summary>Ordered rows with visible part numbers for long sessions.</summary>
+    public IReadOnlyList<SavedPart> Parts => ShowParts
+        ? [.. Files.Select((file, index) => new SavedPart(index + 1, file))] : [];
+
+    /// <summary>Whether a recording or a recovery path is available.</summary>
+    public bool HasResult => File is not null || Files.Count > 0;
+
+    /// <summary>Whether one filename or recovery path should be shown.</summary>
     public bool ShowSingleFile => File is not null && !ShowParts;
+
+    /// <summary>The actual location of this recording on disk.</summary>
+    public string? ResultFolder => Path.GetDirectoryName(Files.Count > 0 ? Files[0].Value : File?.Value);
+
+    /// <summary>File heading with a count for split recordings.</summary>
+    public string ResultHeading => ShowParts ? $"Saved files ({Files.Count})"
+        : CanCopyLink ? "Saved recording" : "Unfinished recording";
 
     /// <summary>Whether the user can change recording settings.</summary>
     public bool CanEdit => State is RecorderState.Ready or RecorderState.Saved or RecorderState.Error;

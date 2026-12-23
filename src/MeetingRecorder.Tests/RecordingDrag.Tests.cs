@@ -46,6 +46,10 @@ public sealed partial class RecorderViewModelTests
             Assert.Equal([first.Value], model.CreateDragData(null)!.GetFileDropList().Cast<string>());
             var incomplete = new RecordingResult(partial, 8, "Disk full.", false);
             Show(RecorderState.Error, RecordingResult.CombineParts([saved, new(second, 10, null, true), incomplete], null));
+            Assert.True(model.ShowResults);
+            Assert.False(model.ShowSources);
+            Assert.Equal([new SavedPart(1, first), new SavedPart(2, second)], model.Display.Parts);
+            Assert.Contains(partial.Value, model.Display.Detail, StringComparison.Ordinal);
             var group = model.CreateDragData(null)!;
             Assert.True(group.GetDataPresent(DataFormats.FileDrop, autoConvert: false));
             Assert.Equal([first.Value, second.Value], group.GetFileDropList().Cast<string>());
@@ -58,6 +62,10 @@ public sealed partial class RecorderViewModelTests
             Assert.NotNull(model.CreateDragData(first));
             Assert.Empty(model.FileActionStatus);
             Show(RecorderState.Error, incomplete);
+            Assert.True(model.Display.ShowSingleFile);
+            Assert.False(model.Display.CanCopyLink);
+            Assert.Equal("Unfinished recording", model.Display.ResultHeading);
+            Assert.Empty(model.Display.Parts);
             Assert.Null(model.CreateDragData(null));
         }
         finally

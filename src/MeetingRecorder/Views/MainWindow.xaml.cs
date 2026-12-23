@@ -74,11 +74,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnStart(object sender, RoutedEventArgs e)
-    {
-        ShowSources.IsChecked = false;
+    private void OnSettings(object sender, RoutedEventArgs e) => _model.ToggleSettings();
+
+    private void OnStart(object sender, RoutedEventArgs e) =>
         RunAsync(_model.StartAsync, _lifetime.Token);
-    }
 
     private void OnPause(object sender, RoutedEventArgs e) =>
         RunAsync(_model.TogglePauseAsync, _lifetime.Token);
@@ -191,7 +190,7 @@ public partial class MainWindow : Window
         }
 
         handle.ReleaseMouseCapture();
-        if (_model.CreateDragData(handle.DataContext as RecordingFile) is { } data)
+        if (_model.CreateDragData((handle.DataContext as SavedPart)?.File) is { } data)
         {
             _ = DragDrop.DoDragDrop(handle, data, DragDropEffects.Copy);
         }
@@ -200,9 +199,9 @@ public partial class MainWindow : Window
 
     private void OnCopyLink(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: RecordingFile part })
+        if (sender is FrameworkElement { DataContext: SavedPart part })
         {
-            _model.CopyRecordingLink(part);
+            _model.CopyRecordingLink(part.File);
         }
         else
         {

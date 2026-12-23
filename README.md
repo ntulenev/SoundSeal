@@ -54,7 +54,7 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Saved recording with the Clear button</summary>
 
-![Saved MP3 with its file path, Drag file, Copy link and Clear](docs/screenshots/saved.png)
+![Saved MP3 with the folder above the filename and buttons for dragging, copying a link and clearing the result](docs/screenshots/saved.png)
 
 </details>
 
@@ -63,7 +63,7 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 
 | Before Clear | After Clear |
 | --- | --- |
-| [![Five-hour recording with 20 saved MP3 parts and the Clear button](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Ready with the timer at 00:00:00, the same recording settings and no saved files listed](docs/screenshots/ready.png)](docs/screenshots/ready.png) |
+| [![Ten numbered MP3 parts in a scrolling list with Drag all parts, Open folder and Clear above it](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Ready with the timer at 00:00:00, the same recording settings and no saved files listed](docs/screenshots/ready.png)](docs/screenshots/ready.png) |
 
 </details>
 
@@ -89,8 +89,8 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
 3. Check **Recording folder**. The default is `%LOCALAPPDATA%\MeetingRecorder\Recordings`. Enter a path or click **Browse…** to choose a folder. In the full window, **Open folder** is available from startup and opens the recording folder in File Explorer. SoundSeal creates the selected folder the first time you open it or start a recording.
 4. Click **Start recording** beside the timer. The seal’s earcup turns red. The three white bars move while recording is active if Windows animations are enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. The timer keeps counting during silence.
 5. Click **Pause** to leave a break out of the file. The earcup shows an amber pause symbol and the timer stops. Click **Resume** to continue the same recording.
-6. Click **Finish & save**. When the status changes to **Saved**, the window shows the duration and file path or list of parts. Drag the file into a file drop area, click **Copy link** to copy a `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
-7. Click **Clear** beside the saved file or list to reset the timer and return to **Ready**. All recordings stay on disk. When multiple parts are listed, **Show audio sources** brings back the mode and device controls without clearing the list.
+6. Click **Finish & save**. The saved folder appears above the filename or numbered list of parts. Hover over a filename for its full path. Drag a file into a drop area, click **Copy link** to copy its `file://` link, or click **Open folder** to find it in File Explorer. Anyone using the link needs access to the same file location. If you close the window during a recording, choose **Finish and exit** to save it or **Return to recorder** to keep the session open.
+7. Click **Clear** to reset the timer and return to **Ready**. All recordings stay on disk. To set up the next session while keeping the results available, click **Recording settings** and then **Back to files**. **Open folder** opens the destination you are editing in settings and the saved recording’s location in the file view.
 
 During a recording or pause, click **Compact view** to keep the timer, status and controls above your call window. Drag the timer to move the compact window. **Pause** and **Resume** work the same way in both views. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
 
@@ -131,7 +131,7 @@ When reporting a recording issue, include the version shown below **SoundSeal** 
 | Recording stops immediately with a device discontinuity when a Bluetooth call starts | Use SoundSeal 3.1.7 or later. During a call, a Sony WH-1000XM5 can flag a microphone packet after a brief gap. SoundSeal resumes at the next reliable timestamp and leaves silence in the missing portion of that source. It also handles the headset’s 48 kHz playback samples and 16 kHz device counter. |
 | A device is missing or busy | Connect the device or close the app using it in exclusive mode, then click **Refresh devices**. |
 | You hear the other participant twice in the recording | Sound from the speakers can reach the microphone. A headset reduces this echo. |
-| **Error** appears after a device disconnects or the recorder is overloaded | Read the message below **Recording folder**. If SoundSeal saved part of the recording, the message shows the saved file path. Check the devices before clicking **Start recording** again. |
+| **Error** appears after a device disconnects or the recorder is overloaded | Check the message and any available files or recovery path. If results are visible, click **Recording settings** to check your devices before starting again. |
 | A disk error occurs or SoundSeal cannot finish writing the file | Check free disk space and write access to the folder. If SoundSeal kept an unfinished file, the window shows its `.mp3.partial` or `.wav.partial` path. It may contain incomplete audio. |
 
 ## Testing

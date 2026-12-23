@@ -21,15 +21,62 @@
                 <ResourceDictionary Source="/SoundSeal;component/Themes/RecorderTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="SourceSettings" TargetType="Panel">
+                <Setter Property="Visibility" Value="{Binding ShowSources, Converter={StaticResource BoolToVisibility}}"/>
+            </Style>
+            <Style x:Key="FileAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Height" Value="36"/>
+                <Setter Property="MinWidth" Value="86"/>
+                <Setter Property="Padding" Value="12,0"/>
+            </Style>
+            <Style x:Key="DragAction" TargetType="Border">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="BorderBrush" Value="{StaticResource Rule}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Height" Value="36"/>
+                <Setter Property="MinWidth" Value="86"/>
+                <Setter Property="Padding" Value="12,0"/>
+                <Setter Property="Margin" Value="0,0,8,0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="TextElement.Foreground" Value="{StaticResource Accent}"/>
+                <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
+                <EventSetter Event="MouseLeftButtonDown" Handler="OnFileDragDown"/>
+                <EventSetter Event="MouseMove" Handler="OnFileDragMove"/>
+                <EventSetter Event="MouseLeftButtonUp" Handler="OnFileDragUp"/>
                 <Style.Triggers>
-                    <MultiDataTrigger>
-                        <MultiDataTrigger.Conditions>
-                            <Condition Binding="{Binding Display.ShowParts}" Value="True"/>
-                            <Condition Binding="{Binding IsChecked, ElementName=ShowSources}" Value="False"/>
-                        </MultiDataTrigger.Conditions>
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                    </MultiDataTrigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="{StaticResource Hover}"/>
+                    </Trigger>
                 </Style.Triggers>
+            </Style>
+            <Style x:Key="AudioFileGlyph" TargetType="TextBlock">
+                <Setter Property="Text" Value="&#xE8D6;"/>
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                <Setter Property="FontSize" Value="17"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                <Setter Property="Margin" Value="0,0,12,0"/>
+            </Style>
+            <Style x:Key="FileRow" TargetType="ListBoxItem">
+                <Setter Property="Foreground" Value="{StaticResource Bright}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Row" Background="Transparent" BorderBrush="{StaticResource Rule}"
+                                    BorderThickness="0,1,0,0" Padding="4,7,18,8">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource Field}"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource Panel}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <Style x:Key="SessionText" TargetType="TextBlock">
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -65,9 +112,21 @@
             <Grid.RowDefinitions><RowDefinition Height="84"/><RowDefinition/></Grid.RowDefinitions>
             <DockPanel Margin="18,0,15,0">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <CheckBox x:Name="ShowSources" Margin="0,0,20,0" VerticalAlignment="Center"
-                              Content="Show audio sources" Foreground="{StaticResource Bright}"
-                              Visibility="{Binding Display.ShowParts, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button x:Name="SettingsButton" Margin="0,0,14,0" Click="OnSettings"
+                            Visibility="{Binding Display.HasResult, Converter={StaticResource BoolToVisibility}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="Recording settings"/>
+                                <Setter Property="Tag" Value="&#xE713;"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowResults}" Value="False">
+                                        <Setter Property="Content" Value="Back to files"/>
+                                        <Setter Property="Tag" Value="&#xE72B;"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button x:Name="CompactButton" Content="Compact view" Margin="0,0,14,0" Tag="&#xE8A7;"
                             Click="OnCompactView" Visibility="{Binding Display.CanFinish, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Keep recording controls above other windows"/>
@@ -217,13 +276,14 @@
                                      AutomationProperties.Name="Computer audio level"/>
                     </StackPanel>
                 </UniformGrid>
-                <Border Grid.Row="3" Margin="0,22,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,18,0,0">
+                <Border Grid.Row="3" Margin="0,22,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,16,0,0"
+                        Visibility="{Binding ShowOutputSettings, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,12" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
-                            <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Bright}"
+                            <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
                                       Content="Save in 15-minute parts" IsChecked="{Binding SplitRecording}" IsEnabled="{Binding CanEdit}"
                                       ToolTip="Save a separate file after every 15 minutes of recorded audio"/>
-                            <TextBlock Text="File format" Width="128" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="File format" Margin="0,0,16,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <ComboBox x:Name="FormatSelector" Width="172" HorizontalAlignment="Left"
                                       SelectedValuePath="Tag" SelectedValue="{Binding Format, Mode=TwoWay}"
                                       IsEnabled="{Binding CanEdit}" AutomationProperties.Name="File format">
@@ -231,74 +291,97 @@
                                 <ComboBoxItem Content="WAV (PCM)" Tag="{x:Static domain:RecordingFileFormat.Wav}"/>
                             </ComboBox>
                         </DockPanel>
+                        <TextBlock Text="Recording folder" FontWeight="SemiBold" Margin="0,0,0,7"/>
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Open folder" Tag="&#xE838;" Click="OnOpen" Margin="8,0,0,0"/>
-                            <Button DockPanel.Dock="Right" Content="Browse…" Click="OnBrowse" Margin="8,0,0,0"
+                            <Button DockPanel.Dock="Right" Content="Open folder" Tag="&#xE838;" Click="OnOpen" Style="{StaticResource FileAction}" Margin="8,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Browse…" Click="OnBrowse" Margin="8,0,0,0" Style="{StaticResource FileAction}"
                                     Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding CanEdit}"/>
-                            <TextBlock Text="Recording folder" Width="128" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Grid>
                                 <TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Recording folder"
-                                         Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding CanEdit}"/>
+                                         ToolTip="{Binding Folder}" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}"
+                                         IsEnabled="{Binding CanEdit}"/>
                                 <TextBlock Style="{StaticResource SessionText}" Text="{Binding Folder}" ToolTip="{Binding Folder}"/>
                             </Grid>
                         </DockPanel>
                     </StackPanel>
                 </Border>
-                <Grid Grid.Row="4" Margin="0,14,0,0">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Button Grid.Row="1" x:Name="ClearButton" Content="Clear" HorizontalAlignment="Right" VerticalAlignment="Top"
-                            Padding="10,4" Click="OnClear" Visibility="{Binding Display.CanClear, Converter={StaticResource BoolToVisibility}}"
-                            ToolTip="Reset the timer and hide saved files. Recordings stay on disk."/>
+                <Grid Grid.Row="4" Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <TextBlock Text="{Binding Display.Detail}" Style="{StaticResource Notice}" Foreground="{StaticResource Warning}"/>
-                    <ScrollViewer x:Name="SingleResult" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,65,0"
-                                  Visibility="{Binding Display.ShowSingleFile, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel LastChildFill="True" VerticalAlignment="Top">
-                            <Button DockPanel.Dock="Right" Content="Copy link" Padding="9,4" Margin="8,0,0,0"
-                                    Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}"
-                                    ToolTip="Copy the file link to the clipboard" Click="OnCopyLink"/>
-                            <DockPanel x:Name="SingleFileHandle" IsEnabled="{Binding Display.CanCopyLink}" Background="Transparent"
-                                       MouseLeftButtonDown="OnFileDragDown" MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp">
-                                <DockPanel.Style>
-                                    <Style TargetType="DockPanel"><Style.Triggers>
-                                        <Trigger Property="IsEnabled" Value="True"><Setter Property="Cursor" Value="Hand"/>
-                                            <Setter Property="ToolTip" Value="Drag the recording to a folder or upload area"/>
-                                        </Trigger>
-                                    </Style.Triggers></Style>
-                                </DockPanel.Style>
-                                <TextBlock DockPanel.Dock="Right" Text="Drag file" Margin="8,0,0,0" VerticalAlignment="Center"
-                                           Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}"/>
-                                <TextBlock Text="{Binding Display.File.Value}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                           Foreground="{StaticResource Accent}"/>
+                    <Grid x:Name="Results" Grid.Row="1" Visibility="{Binding ShowResults, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,6,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Border x:Name="AllPartsHandle" Style="{StaticResource DragAction}"
+                                        Visibility="{Binding Display.ShowParts, Converter={StaticResource BoolToVisibility}}"
+                                        ToolTip="Drag all saved files in part order">
+                                    <TextBlock VerticalAlignment="Center" Text="Drag all parts"/>
+                                </Border>
+                                <Button x:Name="OpenResultFolder" Content="Open folder" Tag="&#xE838;" Click="OnOpen" Style="{StaticResource FileAction}"/>
+                                <Button x:Name="ClearButton" Content="Clear" Margin="8,0,0,0" Style="{StaticResource FileAction}"
+                                        Click="OnClear" Visibility="{Binding Display.CanClear, Converter={StaticResource BoolToVisibility}}"
+                                        ToolTip="Reset the timer and hide saved files. Recordings stay on disk."/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Display.ResultHeading}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="SavedLocation" Grid.Row="1" Text="{Binding Display.ResultFolder}" ToolTip="{Binding Display.ResultFolder}"
+                                   Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,12"/>
+                        <Border x:Name="SingleResult" Grid.Row="2" Background="{StaticResource Field}" CornerRadius="9" Padding="14,10"
+                                VerticalAlignment="Top" Visibility="{Binding Display.ShowSingleFile, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel>
+                                <Button x:Name="CopySingle" DockPanel.Dock="Right" Content="Copy link" Style="{StaticResource FileAction}"
+                                        Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}"
+                                        ToolTip="Copy the file link to the clipboard" Click="OnCopyLink"/>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource DragAction}" ToolTip="Drag the recording to a folder or upload area"
+                                        Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Drag file"/>
+                                </Border>
+                                <DockPanel x:Name="SingleFileHandle" IsEnabled="{Binding Display.CanCopyLink}" Background="Transparent"
+                                           ToolTip="{Binding Display.File.Value}" MouseLeftButtonDown="OnFileDragDown"
+                                           MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsEnabled" Value="True"><Setter Property="Cursor" Value="Hand"/></Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+                                    <TextBlock Style="{StaticResource AudioFileGlyph}"/>
+                                    <TextBlock x:Name="SavedName" Text="{Binding Display.File.Name}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                                               VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </DockPanel>
                             </DockPanel>
-                        </DockPanel>
-                    </ScrollViewer>
-                    <DockPanel Grid.Row="1" Visibility="{Binding Display.ShowParts, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,65,6" MinHeight="28">
-                            <Border x:Name="AllPartsHandle" DockPanel.Dock="Right" Cursor="Hand" Padding="8,2"
-                                    BorderThickness="1" CornerRadius="4" BorderBrush="{StaticResource Rule}" Background="{StaticResource Panel}"
-                                    MouseLeftButtonDown="OnFileDragDown" MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp"
-                                    ToolTip="Drag every saved file in part-number order">
-                                <TextBlock Text="Drag all parts" Foreground="{StaticResource Accent}"/>
-                            </Border>
-                            <TextBlock VerticalAlignment="Center" Text="{Binding Display.Files.Count, StringFormat='Saved files ({0})'}"
-                                       FontWeight="SemiBold"/>
-                        </DockPanel>
-                        <ListBox x:Name="SavedParts" ItemsSource="{Binding Display.Files}" HorizontalContentAlignment="Stretch"
-                                 VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        </Border>
+                        <ListBox x:Name="SavedParts" Grid.Row="2" ItemsSource="{Binding Display.Parts}"
+                                 Visibility="{Binding Display.ShowParts, Converter={StaticResource BoolToVisibility}}"
+                                 BorderThickness="0" Padding="0" Background="Transparent" ItemContainerStyle="{StaticResource FileRow}"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                                  AutomationProperties.Name="Saved recording files">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel ToolTip="{Binding Value}" Margin="4,1">
-                                        <Button DockPanel.Dock="Right" Content="Copy link" Click="OnCopyLink" Padding="8,3"/>
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"
-                                                   Cursor="Hand" Background="Transparent" ToolTip="Drag this audio file"
-                                                   MouseLeftButtonDown="OnFileDragDown" MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp"
-                                                   Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Copy link" Click="OnCopyLink" Style="{StaticResource FileAction}"
+                                                AutomationProperties.Name="{Binding File.Name, StringFormat='Copy link for {0}'}"/>
+                                        <DockPanel Margin="0,0,12,0" Cursor="Hand" Background="Transparent" ToolTip="{Binding File.Value}"
+                                                   MouseLeftButtonDown="OnFileDragDown" MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp">
+                                            <TextBlock Text="{Binding Number, StringFormat='Part {0:D2}'}" FontWeight="SemiBold"
+                                                       MinWidth="74" VerticalAlignment="Center" Foreground="{StaticResource Accent}"/>
+                                            <TextBlock Text="{Binding File.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DockPanel>
                                     </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                    </DockPanel>
+                    </Grid>
                     <TextBlock Grid.Row="2" Text="{Binding FileActionStatus}" Style="{StaticResource Notice}" Foreground="{StaticResource Muted}"/>
                 </Grid>
             </Grid>
