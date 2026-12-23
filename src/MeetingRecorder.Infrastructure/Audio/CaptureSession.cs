@@ -48,6 +48,9 @@ internal sealed class CaptureSession : ICaptureSession
     public RecordingProblem? Problem => Volatile.Read(ref _problem);
 
     /// <inheritdoc/>
+    public ActivePart? CurrentPart => _file.CurrentPart;
+
+    /// <inheritdoc/>
     public Levels Levels {
         get
         {

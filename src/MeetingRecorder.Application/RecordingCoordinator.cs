@@ -35,6 +35,9 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     public RecordingDuration Elapsed => _snapshot.Elapsed(_clock.Now);
 
     /// <inheritdoc/>
+    public ActivePart? CurrentPart => _session?.CurrentPart;
+
+    /// <inheritdoc/>
     public Levels Levels => _snapshot.State == RecorderState.Recording
         ? _session?.Levels ?? default : default;
 
@@ -66,6 +69,7 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
                 ["Mode"] = settings.Mode,
                 ["FileFormat"] = settings.Format,
                 ["Layout"] = settings.Layout,
+                ["SmartSplit"] = settings.SmartSplit,
                 ["MicrophoneId"] = settings.MicrophoneId?.Value,
                 ["OutputId"] = settings.OutputId?.Value,
                 ["RecordingFolder"] = settings.Folder.Value

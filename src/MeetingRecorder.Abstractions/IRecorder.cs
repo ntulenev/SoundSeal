@@ -16,6 +16,9 @@ public interface IRecorder
     /// <summary>Total active time across intervals.</summary>
     RecordingDuration Elapsed { get; }
 
+    /// <summary>Actual part boundary reported by the active destination.</summary>
+    ActivePart? CurrentPart { get; }
+
     /// <summary>Starts a new recording and resets elapsed time.</summary>
     /// <param name="settings">Device IDs and output folder selected by the user.</param>
     /// <param name="cancellationToken">Signals cancellation of the operation.</param>

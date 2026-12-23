@@ -39,6 +39,18 @@ public sealed record RecordingSettings
     /// <param name="format">The audio encoding of the destination.</param>
     public RecordingSettings(EndpointId? microphoneId, EndpointId? outputId, RecordingFolder folder,
         RecordingMode mode, RecordingLayout layout, RecordingFileFormat format)
+        : this(microphoneId, outputId, folder, mode, layout, format, smartSplit: false) { }
+
+    /// <summary>Pins the encoding and part boundary policy for the session.</summary>
+    /// <param name="microphoneId">Selected capture endpoint ID.</param>
+    /// <param name="outputId">Selected playback endpoint ID.</param>
+    /// <param name="folder">Absolute destination directory.</param>
+    /// <param name="mode">Sources to capture.</param>
+    /// <param name="layout">The target part duration or a single file.</param>
+    /// <param name="format">Encoding for all files.</param>
+    /// <param name="smartSplit">Seek a quiet boundary near each target.</param>
+    public RecordingSettings(EndpointId? microphoneId, EndpointId? outputId, RecordingFolder folder,
+        RecordingMode mode, RecordingLayout layout, RecordingFileFormat format, bool smartSplit)
     {
         if (!Enum.IsDefined(mode))
         {
@@ -66,6 +78,12 @@ public sealed record RecordingSettings
             throw new ArgumentOutOfRangeException(nameof(format));
         }
 
+        if (smartSplit && layout == RecordingLayout.SingleFile)
+        {
+            throw new ArgumentException("Smart split requires a part duration.", nameof(smartSplit));
+        }
+
+        SmartSplit = smartSplit;
         Format = format;
         Layout = layout;
         Mode = mode;
@@ -79,6 +97,9 @@ public sealed record RecordingSettings
 
     /// <summary>File publication schedule pinned across pauses.</summary>
     public RecordingLayout Layout { get; }
+
+    /// <summary>Whether to seek a quiet boundary near the target duration.</summary>
+    public bool SmartSplit { get; }
 
     /// <summary>Capture mode pinned across pauses.</summary>
     public RecordingMode Mode { get; }

@@ -30,6 +30,9 @@ internal abstract partial class FileDestination : IRecordingDestination
     internal FrameCount Frames { get; private set; }
 
     /// <inheritdoc/>
+    public ActivePart? CurrentPart => null;
+
+    /// <inheritdoc/>
     public void Append(Pcm16Block block)
     {
         ObjectDisposedException.ThrowIf(_closed, this);

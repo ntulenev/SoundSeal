@@ -54,8 +54,9 @@ internal sealed class IntervalMixer
             var end = WrittenFrames + count;
             if (!_mic.HasSamplesBefore(end) && !_output.HasSamplesBefore(end))
             {
-                _file.Append(new Pcm16Block(_silence.AsSpan(0, count * sizeof(short))));
-                _meter(new(0, 0, _mic.IsRecoveringAt(end)));
+                var silence = new Levels(0, 0, _mic.IsRecoveringAt(end));
+                _file.Append(new Pcm16Block(_silence.AsSpan(0, count * sizeof(short)), silence));
+                _meter(silence);
                 WrittenFrames = end;
                 continue;
             }
@@ -75,8 +76,9 @@ internal sealed class IntervalMixer
                 BinaryPrimitives.WriteInt16LittleEndian(_pcm.AsSpan(i * sizeof(short)), sample);
             }
 
-            _file.Append(new Pcm16Block(_pcm.AsSpan(0, count * sizeof(short))));
-            _meter(new(micPeak, outPeak, _mic.IsRecoveringAt(end)));
+            var peaks = new Levels(micPeak, outPeak, _mic.IsRecoveringAt(end));
+            _file.Append(new Pcm16Block(_pcm.AsSpan(0, count * sizeof(short)), peaks));
+            _meter(peaks);
             WrittenFrames += count;
         }
     }

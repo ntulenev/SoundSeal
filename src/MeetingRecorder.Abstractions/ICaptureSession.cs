@@ -16,6 +16,9 @@ public interface ICaptureSession : IDisposable
     /// <summary>Current post-gain peaks for the active interval.</summary>
     Levels Levels { get; }
 
+    /// <summary>Latest part boundary, preserved across pauses.</summary>
+    ActivePart? CurrentPart { get; }
+
     /// <summary>
     /// Starts the pinned devices for the selected mode and returns the opening QPC in 100
     /// ns units.

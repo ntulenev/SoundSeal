@@ -190,6 +190,33 @@ public sealed class RecordingValuesTests
         Assert.Equal(Path.GetPathRoot(Path.GetTempPath()), new FolderEntryName(Path.GetPathRoot(Path.GetTempPath())!).Value);
     }
 
+    [Theory]
+    [InlineData(RecordingLayout.TenMinuteParts, 10)]
+    [InlineData(RecordingLayout.QuarterHourParts, 15)]
+    [InlineData(RecordingLayout.HalfHourParts, 30)]
+    [InlineData(RecordingLayout.HourlyParts, 60)]
+    public void SplitSchedulesArePinnedToTheSelectedLength(RecordingLayout layout, int minutes)
+    {
+        var exact = new RecordingSettings("mic", "out", Path.GetTempPath(), RecordingMode.Meeting,
+            layout, RecordingFileFormat.Mp3);
+        var smart = new RecordingSettings("mic", "out", Path.GetTempPath(), RecordingMode.Meeting,
+            layout, RecordingFileFormat.Mp3, smartSplit: true);
+        Assert.NotEqual(exact, smart);
+        Assert.Equal(TimeSpan.FromMinutes(minutes), RecordingFormat.TargetDuration(smart.Layout));
+        Assert.False(exact.SmartSplit);
+        Assert.True(smart.SmartSplit);
+    }
+
+    [Fact]
+    public void OnlySegmentedRecordingsCanSeekQuietBoundaries()
+    {
+        Assert.Null(RecordingFormat.TargetDuration(RecordingLayout.SingleFile));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RecordingFormat.TargetDuration((RecordingLayout)99));
+        Assert.Throws<ArgumentException>(() => new RecordingSettings("mic", "out", Path.GetTempPath(),
+            RecordingMode.Meeting, RecordingLayout.SingleFile, RecordingFileFormat.Mp3, smartSplit: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ActivePart(0, 0));
+    }
+
     /// <summary>Settings require both devices and a destination.</summary>
     [Fact(DisplayName = "Settings require both devices and a destination")]
     public void RecordingSelectionsRequireAllThreeValues()
