@@ -59,6 +59,25 @@ public sealed class Mp3RecordingTests : IDisposable
         Assert.Empty(_folder.GetFiles("*.wav"));
     });
 
+    [Fact]
+    public Task SmartSplitProducesIndependentlyDecodableMp3Parts() => TestDeadline.Run(async token =>
+    {
+        var rate = RecordingFormat.SampleRate;
+        using var writer = new SegmentedFileDestination(_folder.FullName, RecordingMode.Meeting,
+            DateTime.Now, 31 * rate, new TestLogger<WaveRecordingStore>(), RecordingFileFormat.Mp3, smartSplit: true);
+        var input = new byte[rate * sizeof(short)];
+        Array.Fill(input, (byte)64);
+        writer.Append(new Pcm16Block(input));
+        writer.Append(new Pcm16Block(new byte[11200 * sizeof(short)]));
+        AssertPlayable(Assert.Single(_folder.GetFiles("*.mp3")).FullName, 1.7);
+        writer.Append(new Pcm16Block(input.AsSpan(0, input.Length / 2)));
+        var result = await writer.CompleteAsync(EmptyRecordingPolicy.Keep, null, token);
+        Assert.True(result.IsSuccessful);
+        Assert.Equal([27200L, 8000L], result.PublishedParts.Select(part => part.Frames.Value));
+        AssertPlayable(result.PublishedFiles[1].Value, 0.5);
+        Assert.Empty(_folder.GetFiles("*.partial"));
+    });
+
     /// <summary>Finishing immediately still produces an MP3 frame that a player can open.</summary>
     [Theory]
     [InlineData(0)]

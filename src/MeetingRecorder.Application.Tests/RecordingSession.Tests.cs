@@ -321,6 +321,21 @@ public sealed class RecordingSessionTests : IDisposable
         });
 
     [Fact]
+    public Task ActualPartBoundarySurvivesPauseAndIsClearedWhenFinished() =>
+        TestDeadline.Run(async token =>
+        {
+            var part = new ActivePart(2, 889 * RecordingFormat.SampleRate);
+            _session.SetupGet(s => s.CurrentPart).Returns(part);
+            Assert.Null(_recorder.CurrentPart);
+            await _recorder.StartAsync(_settings, token);
+            Assert.Equal(part, _recorder.CurrentPart);
+            await _recorder.PauseAsync(token);
+            Assert.Equal(part, _recorder.CurrentPart);
+            await _recorder.FinishAsync(token);
+            Assert.Null(_recorder.CurrentPart);
+        });
+
+    [Fact]
     public Task CapturePublicationAndCleanupFailuresRemainInOrder() =>
         TestDeadline.Run(async token =>
         {

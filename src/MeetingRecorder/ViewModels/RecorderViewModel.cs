@@ -82,19 +82,40 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     } = RecordingFileFormat.Mp3;
 
-    /// <summary>
-    /// Whether to publish each fifteen minutes of active audio as a separate file.
-    /// </summary>
-    public bool SplitRecording {
+    /// <summary>File layout selected for the next recording.</summary>
+    public RecordingLayout Layout {
         get;
         set
         {
-            if (CanEdit && SetProperty(ref field, value))
+            if (CanEdit && Enum.IsDefined(value) && SetProperty(ref field, value))
             {
+                OnPropertyChanged(nameof(CanSmartSplit));
+                OnPropertyChanged(nameof(SmartSplit));
+                OnPropertyChanged(nameof(SplitHint));
+                OnPropertyChanged(nameof(ResultFooter));
+            }
+        }
+    } = RecordingLayout.QuarterHourParts;
+
+    /// <summary>Whether the user can choose how to split parts.</summary>
+    public bool CanSmartSplit => CanEdit && Layout != RecordingLayout.SingleFile;
+
+    /// <summary>Retains the quiet-cut preference while single file is selected.</summary>
+    public bool SmartSplit {
+        get => Layout != RecordingLayout.SingleFile && field;
+        set
+        {
+            if (CanSmartSplit && SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(SplitHint));
                 OnPropertyChanged(nameof(ResultFooter));
             }
         }
     } = true;
+
+    /// <summary>Explains the current boundary policy beside the checkbox.</summary>
+    public string SplitHint => Layout == RecordingLayout.SingleFile ? "Choose a part length"
+        : SmartSplit ? "Split at pauses (±30 s)" : "Split at exact intervals";
 
     /// <summary>Whether this mode includes the microphone.</summary>
     public bool UsesMicrophone => Mode != RecordingMode.Audio;
@@ -173,7 +194,8 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             }
             var mode = Mode == RecordingMode.Audio ? "Computer audio" : Mode.ToString();
             var format = Format == RecordingFileFormat.Mp3 ? "MP3" : "WAV";
-            var layout = SplitRecording ? "15-min parts" : "Single file";
+            var layout = RecordingFormat.TargetDuration(Layout) is { } target
+                ? $"{target.TotalMinutes:0}-min parts{(SmartSplit ? " · Smart split" : string.Empty)}" : "Single file";
             return $"Next recording  ·  {mode}  ·  {format}  ·  {layout}";
         }
     }
@@ -303,8 +325,8 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
         _notice = string.Empty;
         FileActionStatus = string.Empty;
-        return ShowTransitionAsync(_recorder.StartAsync(new(Microphone?.Id, Output?.Id, Folder, Mode,
-            SplitRecording ? RecordingLayout.QuarterHourParts : RecordingLayout.SingleFile, Format), cancellationToken), cancellationToken);
+        var settings = new RecordingSettings(Microphone?.Id, Output?.Id, Folder, Mode, Layout, Format, SmartSplit);
+        return ShowTransitionAsync(_recorder.StartAsync(settings, cancellationToken), cancellationToken);
     }
 
     /// <summary>Pauses or resumes the active session.</summary>
@@ -583,7 +605,8 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         {
             StatusMessage = _lowSpace ? $"{display.State} · Low disk space" : silent ? "Recording · No signal" : null,
             IsWarning = silent || _lowSpace || peaks.MicrophoneRecovering,
-            SessionProgress = RecorderDisplay.Progress(elapsed, SplitRecording, Format),
+            SessionProgress = RecorderDisplay.Progress(elapsed, Layout, Format, SmartSplit,
+                _recorder.CurrentPart, paused: display.CanResume),
             Detail = _lowSpace ? "Less than 100 MB free. Finish soon to avoid losing audio."
                 : silent ? "No signal for 15 seconds. Check your devices and mute settings." : display.Detail
         };
@@ -644,6 +667,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         if (!timerTick || (changed && previous.State != Display.State))
         {
             OnPropertyChanged(nameof(CanEdit));
+            OnPropertyChanged(nameof(CanSmartSplit));
             OnPropertyChanged(nameof(CanCheckSound));
             OnPropertyChanged(nameof(CanStart));
             OnPropertyChanged(nameof(MissingMicrophone));

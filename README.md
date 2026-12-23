@@ -14,7 +14,14 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 
 | Choose audio sources | Record a meeting |
 | --- | --- |
-| [![SoundSeal ready to record, with MP3 at 48 kbit/s and 15-minute parts selected](docs/screenshots/ready.png)](docs/screenshots/ready.png) | [![SoundSeal recording, in WAV format with active signal meters for both audio sources](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
+| [![SoundSeal ready to record with MP3 at 48 kbit/s, 15-minute parts and Smart split enabled](docs/screenshots/ready.png)](docs/screenshots/ready.png) | [![SoundSeal recording in WAV format with active signal meters for both audio sources](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
+
+<details>
+<summary>Smart split near a part boundary</summary>
+
+![SoundSeal looking for a quiet pause at 14 minutes and 42 seconds during a meeting](docs/screenshots/smart-split.png)
+
+</details>
 
 <details>
 <summary>Check sound before a meeting</summary>
@@ -26,14 +33,14 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Computer audio — playback only</summary>
 
-![Computer audio mode showing only the selected playback device](docs/screenshots/computer-audio.png)
+![Computer audio mode with a playback device and 30-minute parts](docs/screenshots/computer-audio.png)
 
 </details>
 
 <details>
 <summary>Dictaphone — microphone only</summary>
 
-![Dictaphone mode showing only the selected microphone](docs/screenshots/dictaphone.png)
+![Dictaphone mode with Single file selected and Smart split disabled](docs/screenshots/dictaphone.png)
 
 </details>
 
@@ -94,7 +101,7 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
 1. Choose **Meeting** for microphone and playback, **Computer audio** for playback only, or **Dictaphone** for microphone only. SoundSeal opens only the devices needed for that mode. Filenames begin with `Meeting-`, `Audio-` or `Dictaphone-`.
    Choose the microphone or playback device required for your mode. For a meeting, select the headphones or speakers you use to hear the other participants. SoundSeal initially selects the Windows defaults and keeps your selected devices for the entire recording, including pauses.
    Before recording, click **Check sound** and then **Start check**. In Meeting and Computer audio modes, a short tone plays on the selected output to test loopback. In Meeting and Dictaphone modes, speak for five seconds to test your microphone. A countdown shows the remaining time. Each source shows its peak level and whether a signal was detected. If a source is silent, check the device shown in the result and retry. Click **Listen to sample** to hear the captured mix. Dictaphone plays the sample on the Windows default output. **Check again** repeats the test. Closing the dialog releases the devices and discards the sample, which is held only in memory.
-2. Choose **File format**. The default is **MP3 (48 kbit/s)** for speech. Choose **WAV (PCM)** for uncompressed audio. Both formats work in all three recording modes. The selection applies to the whole recording, including pauses and all its parts.
+2. Choose **File format** and **Part length**. The defaults are **MP3 (48 kbit/s)**, **15 minutes** and **Smart split** enabled. Choose **WAV (PCM)** for uncompressed audio. Choose **Single file** to keep everything in one recording. These settings apply for the entire session, including after a pause.
 3. Check **Recording folder**. The default is `%LOCALAPPDATA%\MeetingRecorder\Recordings`. Enter a path or click **Browse…** to choose a folder. In the full window, **Open folder** is available from startup and opens the recording folder in File Explorer. SoundSeal creates the selected folder the first time you open it or start a recording.
 4. Click **Start recording** beside the timer. The seal’s earcup turns red. With Windows animations enabled, the earcup bars follow the microphone, the louder of the two sources and the computer audio level. The timer shows captured time. The session summary estimates the total size and shows the current part position when splitting is enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. If all selected sources stay silent for 15 seconds, a warning appears in both views. Recording continues and the warning clears when a signal returns.
 5. Click **Pause** to leave a break out of the file. The earcup shows an amber pause symbol and the timer stops. Click **Resume** to continue the same recording.
@@ -105,11 +112,21 @@ During a recording or pause, click **Compact view** to keep the timer, status, a
 
 The Windows taskbar and system tray icons show the same earcup colors as the recorder. Hover over the tray icon to read the current status. Click it to bring SoundSeal forward, including when minimized. Closing SoundSeal removes the tray icon.
 
-**Save in 15-minute parts** is selected by default in all recording modes. SoundSeal saves a separate file in the selected format after every 15 minutes of captured audio. Pauses stop the part clock. Finishing saves the remaining audio, and the result list shows each part’s time range and duration based on captured frames. The last part can be shorter than 15 minutes. Hover over a row to see its full path. Files in one session share a name prefix and use suffixes such as `Part-0001.mp3` and `Part-0002.mp3`.
+### Part length and Smart split
 
-Completed parts can be opened while recording continues. SoundSeal finalizes and closes each part before publishing the final name. After an abrupt shutdown, completed parts remain in the recording folder. The open part can remain as a `.partial` file. To save the whole recording as one file, clear **Save in 15-minute parts** before starting.
+Choose **10, 15, 30 or 60 minutes** for separate files. The part timer counts captured audio only. Pausing freezes it. Each new part starts its own timer at the actual cut.
 
-Both formats use a single 16 kHz mono track. SoundSeal encodes MP3 directly to disk with the Windows Media Foundation encoder. MP3 players may report a slightly longer duration because of encoder padding. SoundSeal measures the 15-minute boundary using the captured audio.
+- **Smart split on** helps avoid cutting through speech. With the default 15-minute target, SoundSeal looks for a quiet point between **14:30 and 15:30**. The display shows **Waiting for a pause** during this window. If speech continues, SoundSeal splits at 15:30.
+- **Smart split off** gives exact intervals of captured audio. A 15-minute part contains exactly 15 minutes of samples.
+- **Single file** disables Smart split. Choosing a part length again restores the previous checkbox setting.
+
+Smart split runs locally. It checks each input in 20 ms windows, adapts to steady background noise and waits for at least 700 ms of quiet across the selected sources. It keeps all the audio, including the pause. It detects sound levels and can still split a sentence. No transcription service or AI model is required.
+
+**Finish & save** publishes the remaining audio immediately. The result list shows actual time ranges and durations. Hover over a row to see its full path. Files in one session share a name prefix and use suffixes such as `Part-0001.mp3` and `Part-0002.mp3`.
+
+Completed parts can be opened while recording continues. SoundSeal finalizes and closes each part before publishing the final name. After an abrupt shutdown, completed parts remain in the recording folder. The open part can remain as a `.partial` file.
+
+Both formats use a single 16 kHz mono track. SoundSeal encodes MP3 directly to disk with the Windows Media Foundation encoder. MP3 players may report a slightly longer duration because of encoder padding. SoundSeal measures boundaries using captured frames.
 
 | File format | Approximate size per 15 minutes | Approximate size per hour |
 | --- | ---: | ---: |
@@ -219,6 +236,7 @@ The native buffer and endpoint interfaces live beside the WASAPI adapter because
 | `EndpointId`, `EndpointName`, `RecordingProblem` | Device identifiers, display names and failure messages contain visible text. Combining failures preserves each distinct message in order of occurrence. |
 | `RecordingFolder`, `RecordingFile`, `FolderEntryName` | Recording paths are fully qualified. On Windows, path components reject invalid filename characters. Files require a final name. A chooser entry is a single directory name or a drive root. Constructing these values requires no filesystem access. |
 | `PublishedPart` | Each playable file carries its own frame count. A recording's timeline uses these parts in capture order and excludes retained temporary files. |
+| `RecordingSettings`, `ActivePart` | Smart split requires a segmented layout. The live part number starts at one and its offset counts all previously published frames. |
 | `RecorderSnapshot`, `RecordingResult` | Only recording snapshots have an open interval. Terminal states carry a matching outcome. Publication requires a file, and a failed publication with a retained file or written frames requires a problem description. |
 
 ### Capture configuration

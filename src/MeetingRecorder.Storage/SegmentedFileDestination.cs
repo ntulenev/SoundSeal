@@ -18,17 +18,19 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
     /// <param name="folder">The absolute destination folder.</param>
     /// <param name="mode">The recording mode used in the filename.</param>
     /// <param name="start">The local time used to name the first recording part.</param>
-    /// <param name="limit">The maximum number of frames in each part.</param>
+    /// <param name="limit">The target number of frames in each part.</param>
     /// <param name="logger">The logger for failures reported by this component.</param>
     /// <param name="format">The audio encoding of the destination.</param>
+    /// <param name="smartSplit">Prefer quiet boundaries near each target.</param>
     internal SegmentedFileDestination(RecordingFolder folder, RecordingMode mode, DateTime start, FrameCount limit,
-        ILogger logger, RecordingFileFormat format = RecordingFileFormat.Wav)
+        ILogger logger, RecordingFileFormat format = RecordingFileFormat.Wav, bool smartSplit = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentOutOfRangeException.ThrowIfZero(limit.Value);
         ArgumentNullException.ThrowIfNull(logger);
         _folder = folder;
         _limit = limit;
+        _detector = smartSplit ? new SmartSplitDetector(limit) : null;
         _format = format;
         _logger = logger;
         const string guidWithoutHyphens = "N";
@@ -37,6 +39,9 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
         _stem = FormattableString.Invariant($"{mode}-{start:yyyy-MM-dd_HH-mm-ss}-{session}");
         _current = OpenNextPart();
     }
+
+    /// <inheritdoc/>
+    public ActivePart CurrentPart => _activePart;
 
     /// <inheritdoc/>
     public void Append(Pcm16Block block)
@@ -53,17 +58,20 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
             while (!bytes.IsEmpty)
             {
                 _current ??= OpenNextPart();
-                var frames = (int)Math.Min(_limit.Value - _current.Frames.Value, bytes.Length / sizeof(short));
+                var written = _current.Frames.Value;
+                var frames = FramesToWrite(bytes, block.SourcePeaks, written, out var split);
                 var length = frames * sizeof(short);
                 _current.Append(new Pcm16Block(bytes[..length]));
                 bytes = bytes[length..];
-                if (_current.Frames == _limit)
+                if (split)
                 {
                     var part = SealCurrent(EmptyRecordingPolicy.Keep);
                     if (part.Problem is { } problem)
                     {
                         throw new RecordingException(problem.Message);
                     }
+
+                    _activePart = new ActivePart(_parts.Count + 1, _activePart.Start.Value + part.Frames.Value);
                 }
             }
         }
@@ -105,6 +113,18 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
         _current?.Dispose();
     }
 
+    private int FramesToWrite(ReadOnlySpan<byte> bytes, Levels? peaks, long written, out bool split)
+    {
+        if (_detector is not null)
+        {
+            return _detector.Scan(bytes, peaks, written, out split);
+        }
+
+        var frames = (int)Math.Min(_limit.Value - written, bytes.Length / sizeof(short));
+        split = written + frames == _limit.Value;
+        return frames;
+    }
+
     private FileDestination OpenNextPart() => FileDestination.Reserve(_folder,
         FormattableString.Invariant($"{_stem}-Part-{_parts.Count + 1:D4}"), _format, _logger);
 
@@ -119,6 +139,8 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
     private readonly RecordingFolder _folder;
     private readonly string _stem;
     private readonly FrameCount _limit;
+    private readonly SmartSplitDetector? _detector;
+    private volatile ActivePart _activePart = new(1, 0);
     private readonly RecordingFileFormat _format;
     private readonly ILogger _logger;
     private readonly List<RecordingResult> _parts = [];

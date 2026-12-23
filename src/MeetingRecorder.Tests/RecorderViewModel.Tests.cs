@@ -33,7 +33,7 @@ public sealed partial class RecorderViewModelTests
     public Task ViewModelShouldBindSelectedDevicesAndFeedback() =>
         TestDeadline.Run(async cancellationToken =>
         {
-            var recorder = new Mock<IRecorder>(MockBehavior.Strict);
+            var recorder = ReadyRecorder();
             var snapshot = new RecorderSnapshot(RecorderState.Ready);
             var elapsed = TimeSpan.Zero;
             var levels = new Levels();
@@ -56,17 +56,21 @@ public sealed partial class RecorderViewModelTests
             await model.RefreshDevicesAsync(cancellationToken);
             model.Output.Should().Be(output);
             model.CanStart.Should().BeTrue();
-            model.SplitRecording.Should().BeTrue();
-            recorder.Setup(r => r.StartAsync(new RecordingSettings("mic", "out", model.Folder, RecordingMode.Meeting, RecordingLayout.QuarterHourParts, RecordingFileFormat.Mp3), It.Is<CancellationToken>(t => t.CanBeCanceled)))
+            Assert.Equal(RecordingLayout.QuarterHourParts, model.Layout);
+            Assert.True(model.SmartSplit);
+            recorder.Setup(r => r.StartAsync(new RecordingSettings("mic", "out", model.Folder, RecordingMode.Meeting,
+                RecordingLayout.QuarterHourParts, RecordingFileFormat.Mp3, smartSplit: true), It.Is<CancellationToken>(t => t.CanBeCanceled)))
                 .Callback(() => snapshot = new(RecorderState.Recording, started: 0)).Returns(Task.CompletedTask);
 
             await model.StartAsync(cancellationToken);
             model.Mode = RecordingMode.Audio;
             model.Format = RecordingFileFormat.Wav;
             Assert.Equal(RecordingFileFormat.Mp3, model.Format);
-            model.SplitRecording = false;
+            model.Layout = RecordingLayout.SingleFile;
+            model.SmartSplit = false;
             Assert.Equal(RecordingMode.Meeting, model.Mode);
-            Assert.True(model.SplitRecording);
+            Assert.Equal(RecordingLayout.QuarterHourParts, model.Layout);
+            Assert.True(model.SmartSplit);
             model.Display.Title.Should().Contain("Recording");
             model.Display.StatusColor.Should().Be("#FF7975");
             model.CanEdit.Should().BeFalse();
@@ -285,7 +289,7 @@ public sealed partial class RecorderViewModelTests
     private static async Task CheckWindowAsync(CancellationToken cancellationToken)
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de-DE");
-        var recorder = new Mock<IRecorder>(MockBehavior.Strict);
+        var recorder = ReadyRecorder();
         var state = RecorderState.Ready;
         var saved = new RecordingResult(@"C:\Team meetings #1\Meeting-2026-11-21_10-00-00.mp3", 65 * 16000, null, true);
         recorder.SetupGet(r => r.Snapshot).Returns(() => TestSnapshot(state, saved));
@@ -387,8 +391,45 @@ public sealed partial class RecorderViewModelTests
 
             model.Microphone.Should().Be(microphone);
             model.Output.Should().Be(output);
-            var splitRecording = Descendants(window).OfType<CheckBox>().Single(c => Equals(c.Content, "Save in 15-minute parts"));
-            splitRecording.IsChecked.Should().BeTrue();
+            var selector = window.PartSelector;
+            var smart = window.SmartSplitToggle;
+            var box = Assert.IsType<Border>(smart.Template.FindName("Box", smart));
+            double CenterY(FrameworkElement element)
+            {
+                return element.TranslatePoint(new Point(0, element.ActualHeight / 2), window).Y;
+            }
+
+            void AssertSplitAlignment()
+            {
+                window.UpdateLayout();
+                Assert.Equal(CenterY(window.FormatLabel), CenterY(window.SmartSplitLabel));
+                Assert.Equal(CenterY(window.PartLabel), CenterY(window.SmartSplitLabel));
+                Assert.InRange(Math.Abs(CenterY(box) - CenterY(selector)), 0, 1);
+                Assert.InRange(Math.Abs(CenterY(box) - CenterY(window.FormatSelector)), 0, 1);
+            }
+            AssertSplitAlignment();
+            Assert.Equal(RecordingLayout.QuarterHourParts, selector.SelectedValue);
+            Assert.True(smart.IsChecked);
+            Assert.Equal(5, selector.Items.Count);
+            selector.SetCurrentValue(Selector.SelectedValueProperty, RecordingLayout.SingleFile);
+            Assert.Equal(RecordingLayout.SingleFile, model.Layout);
+            Assert.False(smart.IsEnabled);
+            Assert.False(smart.IsChecked);
+            Assert.False(model.SmartSplit);
+            AssertSplitAlignment();
+            selector.SetCurrentValue(Selector.SelectedValueProperty, RecordingLayout.HourlyParts);
+            Assert.True(smart.IsEnabled && smart.IsChecked == true);
+            smart.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
+            AssertSplitAlignment();
+            Assert.False(model.SmartSplit);
+            Assert.Contains("60-min parts", model.ResultFooter, StringComparison.Ordinal);
+            selector.SetCurrentValue(Selector.SelectedValueProperty, RecordingLayout.SingleFile);
+            Assert.False(smart.IsEnabled);
+            selector.SetCurrentValue(Selector.SelectedValueProperty, RecordingLayout.TenMinuteParts);
+            Assert.Contains("10-min parts", model.ResultFooter, StringComparison.Ordinal);
+            Assert.False(model.SmartSplit);
+            smart.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            selector.SetCurrentValue(Selector.SelectedValueProperty, RecordingLayout.QuarterHourParts);
             var format = (ComboBox)window.FindName("FormatSelector");
             Assert.Equal(RecordingFileFormat.Mp3, format.SelectedValue);
             Assert.Contains(Descendants(window).OfType<TextBlock>(), text => text.Text == "SoundSeal");
@@ -396,11 +437,13 @@ public sealed partial class RecorderViewModelTests
             var build = typeof(MainWindow).Assembly.GetName().Version!;
             version.Text.Should().MatchRegex($@"^Version {build.Major}\.{build.Minor}\.{build.Build}(?:-[0-9A-Za-z.-]+)?$");
             Assert.False(version.IsVisible);
+            model.Folder = @"C:\Recordings";
             window.AboutButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(version.IsVisible);
             PressShortcut(window.CloseAbout, Key.R, handled: false);
             SaveScreenshot(window, "shortcuts");
             window.CloseAbout.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.False(version.IsVisible);
             window.Icon.Should().NotBeNull();
             var readyIcon = window.Icon;
@@ -414,11 +457,11 @@ public sealed partial class RecorderViewModelTests
             var close = FindButton("✕");
             var minimizeRight = minimize.TranslatePoint(new Point(minimize.ActualWidth, 0), window).X;
             close.TranslatePoint(new Point(0, 0), window).X.Should().BeGreaterThan(minimizeRight);
-            model.Folder = @"C:\Recordings";
             var modes = (ListBox)window.FindName("ModeSelector");
             modes.SelectedIndex = 1;
             model.Mode.Should().Be(RecordingMode.Audio);
             model.UsesMicrophone.Should().BeFalse();
+            model.Layout = RecordingLayout.HalfHourParts;
             SaveScreenshot(window, "computer-audio");
             model.Microphone = null;
             model.CanStart.Should().BeTrue();
@@ -431,13 +474,13 @@ public sealed partial class RecorderViewModelTests
             model.Display.Detail.Should().BeEmpty();
             model.CanStart.Should().BeTrue();
             model.UsesOutput.Should().BeFalse();
+            model.Layout = RecordingLayout.SingleFile;
             SaveScreenshot(window, "dictaphone");
             modes.SelectedIndex = 0;
             var clear = FindButton("Back to setup");
             Assert.False(clear.IsVisible);
             var copy = window.CopySingle;
             copy.IsVisible.Should().BeFalse();
-            model.SplitRecording = false;
             model.Folder = @"C:\Team meetings #1";
             state = RecorderState.Saved;
             timer.Pulse();
@@ -457,7 +500,7 @@ public sealed partial class RecorderViewModelTests
             const string sampleFolder = @"C:\Users\Alex\AppData\Local\MeetingRecorder\Recordings";
             const string samplePrefix = "Meeting-2026-11-21_10-00-00-c81a07b77e";
             model.Folder = sampleFolder;
-            model.SplitRecording = true;
+            model.Layout = RecordingLayout.QuarterHourParts;
             saved = new RecordingResult($@"{sampleFolder}\{samplePrefix}-Part-0001.mp3", 65 * 16000, null, true);
             timer.Pulse();
             window.UpdateLayout();
@@ -470,11 +513,11 @@ public sealed partial class RecorderViewModelTests
             var resultArea = window.SingleResult;
             var copyBottom = copy.TranslatePoint(new Point(0, copy.ActualHeight), resultArea).Y;
             copyBottom.Should().BeLessThanOrEqualTo(resultArea.ActualHeight);
+            int[] seconds = [893, 916, 891, 905, 886, 909, 900, 900, 900, 900];
             var parts = Enumerable.Range(1, 20).Select(index => new RecordingResult(
                 FormattableString.Invariant($@"C:\Recordings\Meeting-2026-11-21_10-00-00-c81a07b77e-Part-{index:D4}.mp3"),
-                15L * 60 * RecordingFormat.SampleRate, null, true)).ToArray();
+                seconds[(index - 1) % seconds.Length] * RecordingFormat.SampleRate, null, true)).ToArray();
             saved = RecordingResult.CombineParts(parts[..10], null);
-            model.SplitRecording = true;
             model.Folder = @"C:\Recordings";
             timer.Pulse();
             window.UpdateLayout();
@@ -569,7 +612,7 @@ public sealed partial class RecorderViewModelTests
 
             saved = single;
             state = RecorderState.Saved;
-            splitRecording.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
+            model.Layout = RecordingLayout.QuarterHourParts;
             timer.Pulse();
             Assert.True(window.SingleFileHandle.IsVisible && window.SingleFileHandle.IsEnabled);
             Assert.False(window.AllPartsHandle.IsVisible);
@@ -583,12 +626,12 @@ public sealed partial class RecorderViewModelTests
             Assert.True(format.IsVisible);
             format.SelectedValue = RecordingFileFormat.Wav;
             Assert.Equal(RecordingFileFormat.Wav, model.Format);
-            var selector = Descendants(window).OfType<ComboBox>().Single(c => c.ItemsSource == model.Outputs);
-            selector.IsDropDownOpen = true;
-            selector.UpdateLayout();
-            selector.ItemContainerGenerator.ContainerFromIndex(1).Should().BeOfType<ComboBoxItem>();
-            selector.SelectedIndex = 1;
-            selector.IsDropDownOpen = false;
+            var outputSelector = Descendants(window).OfType<ComboBox>().Single(c => c.ItemsSource == model.Outputs);
+            outputSelector.IsDropDownOpen = true;
+            outputSelector.UpdateLayout();
+            outputSelector.ItemContainerGenerator.ContainerFromIndex(1).Should().BeOfType<ComboBoxItem>();
+            outputSelector.SelectedIndex = 1;
+            outputSelector.IsDropDownOpen = false;
             model.Output.Should().Be(alternate);
             await CheckSoundDialogAsync(window, FindButton("Check sound"), soundCheck, cancellationToken);
             Assert.Equal(@"C:\Logs", folders.Path);
@@ -598,7 +641,8 @@ public sealed partial class RecorderViewModelTests
             path.Text = @"C:\Recordings\Team’s meetings";
             FindButton("Select folder").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             model.Folder.Should().Be(path.Text);
-            recorder.Setup(r => r.StartAsync(new RecordingSettings("mic", "alt", model.Folder), It.Is<CancellationToken>(t => t.CanBeCanceled)))
+            recorder.Setup(r => r.StartAsync(new RecordingSettings("mic", "alt", model.Folder, RecordingMode.Meeting,
+                RecordingLayout.QuarterHourParts, RecordingFileFormat.Wav, smartSplit: true), It.Is<CancellationToken>(t => t.CanBeCanceled)))
                 .Callback(() => state = RecorderState.Recording).Returns(Task.CompletedTask);
             recorder.Setup(r => r.PauseAsync(It.Is<CancellationToken>(t => t.CanBeCanceled))).Callback(() => state = RecorderState.Paused)
                 .Returns(Task.CompletedTask);
@@ -612,11 +656,18 @@ public sealed partial class RecorderViewModelTests
             Assert.False(clear.IsVisible);
             window.Title.Should().Contain("Recording");
             Assert.False(format.IsEnabled);
+            Assert.False(selector.IsEnabled);
+            Assert.False(smart.IsEnabled);
             window.UpdateLayout();
             var afterStart = (DependencyObject)window.InputHitTest(center);
             Assert.True(window.PauseButton.IsAncestorOf(afterStart));
             Assert.False(window.FinishButton.IsAncestorOf(afterStart));
             SaveScreenshot(window, "recording");
+            recorder.SetupGet(r => r.Elapsed).Returns(TimeSpan.FromMinutes(14) + TimeSpan.FromSeconds(42));
+            timer.Pulse();
+            Assert.Contains("Waiting for a pause", model.Display.SessionProgress, StringComparison.Ordinal);
+            SaveScreenshot(window, "smart-split");
+            recorder.SetupGet(r => r.Elapsed).Returns(TimeSpan.FromSeconds(38));
             window.Height = window.MinHeight;
             var recordingLogo = model.Display.IconPath;
             Assert.NotEqual(idleLogo, recordingLogo);
@@ -796,6 +847,7 @@ public sealed partial class RecorderViewModelTests
     {
         var recorder = new Mock<IRecorder>(MockBehavior.Strict);
         recorder.SetupGet(r => r.Snapshot).Returns(new RecorderSnapshot(RecorderState.Ready));
+        recorder.SetupGet(r => r.CurrentPart).Returns(new ActivePart(1, 0));
         recorder.SetupGet(r => r.Elapsed).Returns(TimeSpan.Zero);
         recorder.SetupGet(r => r.Levels).Returns(default(Levels));
         return recorder;

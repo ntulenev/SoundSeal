@@ -681,10 +681,12 @@ public sealed class CaptureSessionTests : IDisposable
         }, new TestLogger<CaptureInterval>());
         await session.BeginIntervalAsync(token);
         await session.EndIntervalAsync(12 * RecordingFormat.TicksPerFrame, token);
+        Assert.Equal(new ActivePart(2, 8), session.CurrentPart);
         Assert.Single(_folder.GetFiles("*.wav"));
         Interlocked.Exchange(ref now, TimeSpan.TicksPerHour);
         await session.BeginIntervalAsync(token);
         await session.EndIntervalAsync(now + (8 * RecordingFormat.TicksPerFrame), token);
+        Assert.Equal(new ActivePart(3, 16), session.CurrentPart);
         var result = await session.CompleteAsync(EmptyRecordingPolicy.Keep, token);
         Assert.Equal(2, opens);
         Assert.Equal(20, result.Frames.Value);

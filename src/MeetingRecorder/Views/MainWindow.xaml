@@ -345,18 +345,39 @@
                 <Border Grid.Row="3" Margin="0,22,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,16,0,0"
                         Visibility="{Binding ShowSetup, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <DockPanel Margin="0,0,0,12" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
-                            <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
-                                      Content="Save in 15-minute parts" IsChecked="{Binding SplitRecording}" IsEnabled="{Binding CanEdit}"
-                                      ToolTip="Save a separate file after every 15 minutes of recorded audio"/>
-                            <TextBlock Text="File format" Margin="0,0,16,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="FormatSelector" Width="172" HorizontalAlignment="Left"
-                                      SelectedValuePath="Tag" SelectedValue="{Binding Format, Mode=TwoWay}"
-                                      IsEnabled="{Binding CanEdit}" AutomationProperties.Name="File format">
-                                <ComboBoxItem Content="MP3 (48 kbit/s)" Tag="{x:Static domain:RecordingFileFormat.Mp3}"/>
-                                <ComboBoxItem Content="WAV (PCM)" Tag="{x:Static domain:RecordingFileFormat.Wav}"/>
-                            </ComboBox>
-                        </DockPanel>
+                        <Grid Margin="0,0,0,14" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,20,0">
+                                <TextBlock x:Name="FormatLabel" Text="File format" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <ComboBox x:Name="FormatSelector" SelectedValuePath="Tag" SelectedValue="{Binding Format, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanEdit}" AutomationProperties.Name="File format">
+                                    <ComboBoxItem Content="MP3 (48 kbit/s)" Tag="{x:Static domain:RecordingFileFormat.Mp3}"/>
+                                    <ComboBoxItem Content="WAV (PCM)" Tag="{x:Static domain:RecordingFileFormat.Wav}"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,20,0">
+                                <TextBlock x:Name="PartLabel" Text="Part length" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <ComboBox x:Name="PartSelector" SelectedValuePath="Tag" SelectedValue="{Binding Layout, Mode=TwoWay}"
+                                          IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Part length">
+                                    <ComboBoxItem Content="Single file" Tag="{x:Static domain:RecordingLayout.SingleFile}"/>
+                                    <ComboBoxItem Content="10 minutes" Tag="{x:Static domain:RecordingLayout.TenMinuteParts}"/>
+                                    <ComboBoxItem Content="15 minutes" Tag="{x:Static domain:RecordingLayout.QuarterHourParts}"/>
+                                    <ComboBoxItem Content="30 minutes" Tag="{x:Static domain:RecordingLayout.HalfHourParts}"/>
+                                    <ComboBoxItem Content="60 minutes" Tag="{x:Static domain:RecordingLayout.HourlyParts}"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Width="180">
+                                <TextBlock x:Name="SmartSplitLabel" Text="Smart split" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <CheckBox x:Name="SmartSplitToggle" Height="{Binding ActualHeight, ElementName=PartSelector}"
+                                          IsChecked="{Binding SmartSplit, Mode=TwoWay}" IsEnabled="{Binding CanSmartSplit}"
+                                          AutomationProperties.Name="Smart split" AutomationProperties.HelpText="{Binding SplitHint}"
+                                          ToolTip="Look for a quiet pause up to 30 seconds before or after the selected part length.">
+                                    <TextBlock Text="{Binding SplitHint}"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Grid>
                         <TextBlock Text="Recording folder" FontWeight="SemiBold" Margin="0,0,0,7"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open folder" Tag="&#xE838;" IsEnabled="{Binding ValidFolder}" ToolTip="Open folder (Ctrl+O)" Click="OnOpen" Style="{StaticResource FileAction}" Margin="8,0,0,0"/>
