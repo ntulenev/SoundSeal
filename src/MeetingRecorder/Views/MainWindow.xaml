@@ -584,6 +584,9 @@
                                         </DockPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="False">
+                                            <Setter Property="Margin" Value="0,0,0,12"/>
+                                        </Trigger>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/>
                                             <Setter TargetName="Summary" Property="Visibility" Value="Collapsed"/>

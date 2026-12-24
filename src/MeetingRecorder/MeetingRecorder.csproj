@@ -9,7 +9,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>SoundSeal</AssemblyName>
     <Product>SoundSeal</Product>
-    <Version>3.11.0</Version>
+    <Version>3.11.1</Version>
     <!-- Required by the generated Windows backdrop interop stub. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets\SoundSeal.ico</ApplicationIcon>

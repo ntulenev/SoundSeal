@@ -14,7 +14,7 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 
 | Choose audio sources | Record a meeting |
 | --- | --- |
-| [![Meeting setup with microphone and headphone selectors and a summary of the MP3 and Smart split settings](docs/screenshots/default.png)](docs/screenshots/default.png) | [![Recording a meeting with a live waveform, part progress, separate level meters and mute controls](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
+| [![Meeting setup with microphone and headphone selectors, collapsed recording settings and a separate row for the recording path and Open folder button](docs/screenshots/default.png)](docs/screenshots/default.png) | [![Recording a meeting with a live waveform, part progress, separate level meters and mute controls](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
 
 <details>
 <summary>Recording settings in dark and light themes</summary>
