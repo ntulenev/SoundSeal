@@ -389,6 +389,14 @@ public sealed partial class RecorderViewModelTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             SaveScreenshot(window, "default");
             window.Width = window.MinWidth;
+            _ = window.OptionsButton.Focus();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var openFolder = buttons.Single(b => b.IsVisible && Equals(b.Content, "Open folder"));
+            var settingsBottom = window.OptionsButton.TranslatePoint(new Point(0, window.OptionsButton.ActualHeight), window).Y;
+            var folderTop = openFolder.TranslatePoint(new Point(), window).Y;
+            Assert.True(folderTop - settingsBottom >= 10, "Keep the folder row clear of the settings focus outline.");
+            Assert.True(folderTop + openFolder.ActualHeight <= window.ActualHeight);
+            SaveScreenshot(window, "settings-focus");
             window.OptionsButton.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
