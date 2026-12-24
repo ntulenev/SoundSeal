@@ -14,7 +14,18 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 
 | Choose audio sources | Record a meeting |
 | --- | --- |
-| [![SoundSeal ready to record with MP3 at 48 kbit/s, 15-minute parts and Smart split enabled](docs/screenshots/ready.png)](docs/screenshots/ready.png) | [![SoundSeal recording in WAV format with active signal meters for both audio sources](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
+| [![Meeting setup with microphone and headphone selectors and a summary of the MP3 and Smart split settings](docs/screenshots/default.png)](docs/screenshots/default.png) | [![Recording a meeting with a live waveform, part progress, separate level meters and mute controls](docs/screenshots/recording.png)](docs/screenshots/recording.png) |
+
+<details>
+<summary>Recording settings in dark and light themes</summary>
+
+| Dark | Light |
+| --- | --- |
+| [![Dark theme with file format, part length, Smart split and recording folder expanded](docs/screenshots/ready.png)](docs/screenshots/ready.png) | [![Light theme with MP3 at 48 kbit/s, 15-minute parts and Smart split enabled](docs/screenshots/light.png)](docs/screenshots/light.png) |
+
+Choose **ⓘ → Appearance** to switch between **Dark**, **Light** and **System**. On supported Windows 11 devices you can also turn on **Mica backdrop**.
+
+</details>
 
 <details>
 <summary>Smart split near a part boundary</summary>
@@ -54,7 +65,9 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 <details>
 <summary>Compact view during a meeting</summary>
 
-![Always-on-top recorder with the timer, separate live microphone and computer meters, Finish & save, Pause and Full view](docs/screenshots/compact.png)
+| Compact controls | On hover |
+| --- | --- |
+| ![Always-on-top timer and waveform with Pause, Finish and Full view controls](docs/screenshots/compact.png) | ![Expanded compact recorder with separate source meters and progress through the current part](docs/screenshots/compact-expanded.png) |
 
 </details>
 
@@ -63,7 +76,7 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 
 | One file | Ten parts |
 | --- | --- |
-| [![Saved MP3, Copy file, more actions and Back to setup](docs/screenshots/saved.png)](docs/screenshots/saved.png) | [![Ten MP3 parts in a scrolling timeline with individual durations, Copy all files and Open folder](docs/screenshots/parts.png)](docs/screenshots/parts.png) |
+| [![Saved MP3 with a waveform, playback, Rename and Copy file controls](docs/screenshots/saved.png)](docs/screenshots/saved.png) | [![Ten-part meeting in a scrollable list with time ranges, waveforms, file sizes and playback controls](docs/screenshots/parts.png)](docs/screenshots/parts.png) |
 
 </details>
 
@@ -75,11 +88,11 @@ SoundSeal is a simple offline Windows recorder for meetings, audio streams and v
 </details>
 
 <details>
-<summary>Folder validation and keyboard shortcuts</summary>
+<summary>Folder validation, appearance and keyboard shortcuts</summary>
 
 | Invalid destination | About SoundSeal |
 | --- | --- |
-| [![A blocked start with instructions beside the recording folder](docs/screenshots/folder-error.png)](docs/screenshots/folder-error.png) | [![About SoundSeal showing the application version and keyboard shortcuts](docs/screenshots/shortcuts.png)](docs/screenshots/shortcuts.png) |
+| [![A blocked start with instructions beside the recording folder](docs/screenshots/folder-error.png)](docs/screenshots/folder-error.png) | [![About SoundSeal with the version, appearance options and keyboard shortcuts](docs/screenshots/shortcuts.png)](docs/screenshots/shortcuts.png) |
 
 </details>
 
@@ -101,14 +114,14 @@ After building, you can launch `src\MeetingRecorder\bin\Release\net10.0-windows\
 1. Choose **Meeting** for microphone and playback, **Computer audio** for playback only, or **Dictaphone** for microphone only. SoundSeal opens only the devices needed for that mode. Filenames begin with `Meeting-`, `Audio-` or `Dictaphone-`.
    Choose the microphone or playback device required for your mode. For a meeting, select the headphones or speakers you use to hear the other participants. SoundSeal initially selects the Windows defaults and keeps your selected devices for the entire recording, including pauses.
    Before recording, click **Check sound** and then **Start check**. In Meeting and Computer audio modes, a short tone plays on the selected output to test loopback. In Meeting and Dictaphone modes, speak for five seconds to test your microphone. A countdown shows the remaining time. Each source shows its peak level and whether a signal was detected. If a source is silent, check the device shown in the result and retry. Click **Listen to sample** to hear the captured mix. Dictaphone plays the sample on the Windows default output. **Check again** repeats the test. Closing the dialog releases the devices and discards the sample, which is held only in memory.
-2. Choose **File format** and **Part length**. The defaults are **MP3 (48 kbit/s)**, **15 minutes** and **Smart split** enabled. Choose **WAV (PCM)** for uncompressed audio. Choose **Single file** to keep everything in one recording. These settings apply for the entire session, including after a pause.
+2. Expand **Recording settings** to choose **File format** and **Part length**. The defaults are **MP3 (48 kbit/s)**, **15 minutes** and **Smart split** enabled. Choose **WAV (PCM)** for uncompressed audio or **Single file** to keep everything in one recording. These settings apply for the entire session, including after a pause.
 3. Check **Recording folder**. The default is `%LOCALAPPDATA%\MeetingRecorder\Recordings`. Enter a path or click **Browse…** to choose a folder. In the full window, **Open folder** is available from startup and opens the recording folder in File Explorer. SoundSeal creates the selected folder the first time you open it or start a recording.
-4. Click **Start recording** beside the timer. The seal’s earcup turns red. With Windows animations enabled, the earcup bars follow the microphone, the louder of the two sources and the computer audio level. The timer shows captured time. The session summary estimates the total size and shows the current part position when splitting is enabled. Check the meter for each source to see whether it is picking up audio. Each meter shows **Signal detected** or **Silent**. If all selected sources stay silent for 15 seconds, a warning appears in both views. Recording continues and the warning clears when a signal returns.
+4. Click **Start recording** beside the timer. The seal’s earcup turns red. With Windows animations enabled, the waveform and earcup bars follow the audio levels. The timer shows captured time. The session summary estimates the total size and shows progress through the current part. Check each source’s meter and dB reading. Use **Mute** or **Unmute** to change what goes into this recording without changing Windows audio settings. If the active sources stay silent for 15 seconds, a warning appears in both views. Recording continues and the warning clears when a signal returns.
 5. Click **Pause** to leave a break out of the file. The earcup shows an amber pause symbol and the timer stops. Click **Resume** to continue the same recording.
-6. Click **Finish & save**. The saved files appear below the timer. Click **Copy file** to paste a recording into an app that accepts files. Use **Copy all files** for a split session. Select **…** for the full filename, **Copy path** or **Copy file link**. Click **Open folder** to find the files in Explorer. If you close SoundSeal while recording, choose **Finish and exit** to save or **Return to recorder** to continue.
+6. Click **Finish & save**. Use the play button beside a file to listen, pause or seek through it. **Rename** changes the filenames on disk and preserves part numbers and extensions. **Copy file** and **Copy all files** let you paste recordings into an app that accepts files. Select **…** for the full filename, **Copy path** or **Copy file link**. Click **Open folder** to find the files in Explorer. If you close SoundSeal while recording, choose **Finish and exit** to save or **Return to recorder** to continue.
 7. Click **New recording** to start with the settings shown below the files, or **Back to setup** to reset the timer and hide the results. All recordings stay on disk. To change the next session’s settings while keeping the files visible on return, choose **Recording settings** and then **Back to files**. **Open folder** follows the edited destination in setup and the original location in the results view.
 
-During a recording or pause, click **Compact view** to keep the timer, status, active source meters and controls above your call window. Drag the timer to move the compact window. **Pause** and **Resume** work the same way in both views. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
+During a recording or pause, click **Compact view** to keep the timer, waveform and controls above your call window. Hover over the compact window to see the source meters and part progress. Drag the timer to move the window. **Full view** restores your original window while the session continues. **Finish & save** immediately returns to the full window.
 
 The Windows taskbar and system tray icons show the same earcup colors as the recorder. Hover over the tray icon to read the current status. Click it to bring SoundSeal forward, including when minimized. Closing SoundSeal removes the tray icon.
 
@@ -118,7 +131,7 @@ Choose **10, 15, 30 or 60 minutes** for separate files. The part timer counts ca
 
 - **Smart split on** helps avoid cutting through speech. With the default 15-minute target, SoundSeal looks for a quiet point between **14:30 and 15:30**. The display shows **Waiting for a pause** during this window. If speech continues, SoundSeal splits at 15:30.
 - **Smart split off** gives exact intervals of captured audio. A 15-minute part contains exactly 15 minutes of samples.
-- **Single file** disables Smart split. Choosing a part length again restores the previous checkbox setting.
+- **Single file** disables Smart split. Choosing a part length again restores the previous Smart split setting.
 
 Smart split runs locally. It checks each input in 20 ms windows, adapts to steady background noise and waits for at least 700 ms of quiet across the selected sources. It keeps all the audio, including the pause. It detects sound levels and can still split a sentence. No transcription service or AI model is required.
 
@@ -137,7 +150,7 @@ Filenames include the start time, for example `Meeting-2026-11-21_14-35-08.mp3`.
 
 ## Transcribe and summarize
 
-Drag the saved file or a part’s time range into your transcription tool’s upload area. For a split meeting, use **Drag all** to pass every published file in part-number order. Unfinished files are excluded. The destination must accept file drops and support multiple files for a batch. You can also drop the files into a File Explorer folder to copy them. The original recordings stay in the recording folder.
+Drag the saved file or a part’s time range into your transcription tool’s upload area. Use **Ctrl+click** to select individual parts or **Shift+click** to select a range, then drag the selection. **Drag all** passes every published file in part-number order. Unfinished files are excluded. The destination must accept file drops and support multiple files for a batch. You can also drop the files into a File Explorer folder to copy them. The original recordings stay in the recording folder.
 
 If your tool uses a file picker, click **Open folder** in SoundSeal to locate the recordings, then select the same audio files in the tool’s upload dialog. For a split meeting, ask the AI to summarize the combined transcript and list decisions, action items and open questions. **Copy file link** copies a local `file://` URI that requires access to the same folder. Use the audio file upload option for a web service.
 
@@ -152,7 +165,7 @@ Use the **ⓘ** button in the title bar to find the version and shortcut list. S
 | Ctrl+Shift+S | Finish and save |
 | Ctrl+M | Switch between the full and compact views during recording or pause |
 | Ctrl+O | Open the current folder |
-| Ctrl+C | Copy the selected part or the single saved file |
+| Ctrl+C | Copy the selected parts in recording order or the single saved file |
 | Ctrl+L | Open the error log folder |
 
 ## Troubleshooting

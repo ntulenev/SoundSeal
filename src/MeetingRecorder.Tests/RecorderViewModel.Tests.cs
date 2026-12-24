@@ -269,6 +269,21 @@ public sealed partial class RecorderViewModelTests
         await finished.Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
     }
 
+    private static async Task SaveSettingsScreenshotAsync(Window window, string name, CancellationToken cancellationToken)
+    {
+        if (Environment.GetEnvironmentVariable("SOUNDSEAL_SCREENSHOTS") is not { Length: > 0 })
+        {
+            return;
+        }
+
+        // Let the switch finish sliding before rendering the README image.
+        const int switchTransitionMs = 150;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Task.Delay(switchTransitionMs, cancellationToken);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        SaveScreenshot(window, name);
+    }
+
     private static void SaveScreenshot(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("SOUNDSEAL_SCREENSHOTS") is not { Length: > 0 } folder)
@@ -460,13 +475,13 @@ public sealed partial class RecorderViewModelTests
                 window.MicaToggle.SetCurrentValue(ToggleButton.IsCheckedProperty, false);
             }
             PressShortcut(window.CloseAbout, Key.R, handled: false);
-            SaveScreenshot(window, "shortcuts");
+            await SaveSettingsScreenshotAsync(window, "shortcuts", cancellationToken);
             window.CloseAbout.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.False(version.IsVisible);
             window.ThemeSelector.SelectedIndex = 1;
             window.UpdateLayout();
-            SaveScreenshot(window, "light");
+            await SaveSettingsScreenshotAsync(window, "light", cancellationToken);
             Assert.True(((System.Windows.Media.SolidColorBrush)window.CanvasRoot.Background).Color.R > 200);
             window.ThemeSelector.SelectedIndex = 0;
             Assert.True(((System.Windows.Media.SolidColorBrush)window.CanvasRoot.Background).Color.R < 100);
@@ -500,7 +515,7 @@ public sealed partial class RecorderViewModelTests
             model.CanStart.Should().BeTrue();
             model.UsesOutput.Should().BeFalse();
             model.Layout = RecordingLayout.SingleFile;
-            SaveScreenshot(window, "dictaphone");
+            await SaveSettingsScreenshotAsync(window, "dictaphone", cancellationToken);
             modes.SelectedIndex = 0;
             var clear = FindButton("Back to setup");
             Assert.False(clear.IsVisible);
@@ -646,7 +661,7 @@ public sealed partial class RecorderViewModelTests
             Assert.True(model.CanStart);
             Assert.True(modes.IsVisible);
             Assert.False(window.SettingsButton.IsVisible);
-            SaveScreenshot(window, "ready");
+            await SaveSettingsScreenshotAsync(window, "ready", cancellationToken);
             PressShortcut(window.FolderField, Key.C, handled: false);
             PressShortcut(window.FolderField, Key.R, handled: false);
             model.Folder = "meetings";
