@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Canvas" Color="#F5F8FC"/>
+    <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Field" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Bright" Color="#152134"/>
+    <SolidColorBrush x:Key="Muted" Color="#4D6078"/>
+    <SolidColorBrush x:Key="Rule" Color="#CBD6E4"/>
+    <SolidColorBrush x:Key="Accent" Color="#08756F"/>
+    <SolidColorBrush x:Key="Hover" Color="#075F58"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Warning" Color="#975506"/>
+    <SolidColorBrush x:Key="Shade" Color="#86212B40"/>
+    <SolidColorBrush x:Key="Selected" Color="#D7F5F0"/>
+    <SolidColorBrush x:Key="Record" Color="#BC2947"/>
+    <SolidColorBrush x:Key="Track" Color="#CED9E6"/>
+    <SolidColorBrush x:Key="Strip" Color="#EAF0F7"/>
+    <SolidColorBrush x:Key="PanelEdge" Color="#D1DCE8"/>
+    <SolidColorBrush x:Key="Tint" Color="#DDF8F3"/>
+    <SolidColorBrush x:Key="RecTint" Color="#FFE9EE"/>
+    <SolidColorBrush x:Key="HoldTint" Color="#FFF1D8"/>
+</ResourceDictionary>

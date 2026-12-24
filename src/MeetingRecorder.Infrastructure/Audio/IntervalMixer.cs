@@ -19,14 +19,16 @@ internal sealed class IntervalMixer
     /// <param name="continueWithoutMicrophone">
     /// Whether computer audio may continue while the microphone recovers.
     /// </param>
+    /// <param name="mutes">Session mute transitions on the capture clock.</param>
     internal IntervalMixer(CaptureTimestamp start, IPcmSink file, Action<Levels> meter,
-        bool continueWithoutMicrophone = false)
+        bool continueWithoutMicrophone = false, SourceMutes? mutes = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(meter);
         _start = start.Ticks;
         _file = file;
         _meter = meter;
+        _mutes = mutes;
         _mic = new(start.Ticks, continueWithoutMicrophone);
         _output = new(start.Ticks);
     }
@@ -63,6 +65,8 @@ internal sealed class IntervalMixer
 
             _mic.Read(WrittenFrames, _micBuffer.AsSpan(0, count));
             _output.Read(WrittenFrames, _outputBuffer.AsSpan(0, count));
+            _mutes?.Apply(_start + (WrittenFrames * RecordingFormat.TicksPerFrame),
+                _micBuffer.AsSpan(0, count), _outputBuffer.AsSpan(0, count));
             var micPeak = 0f;
             var outPeak = 0f;
             for (var i = 0; i < count; i++)
@@ -94,4 +98,5 @@ internal sealed class IntervalMixer
     private readonly SourceTrack _mic;
     private readonly SourceTrack _output;
     private readonly long _start;
+    private readonly SourceMutes? _mutes;
 }

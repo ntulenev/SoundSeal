@@ -96,6 +96,14 @@ public sealed partial class RecorderViewModelTests
             folders.Verify(f => f.OpenDestination(new RecordingFolder(model.Folder)), Times.Once);
             Assert.False(window.CompactButton.IsVisible);
             state = RecorderState.Recording;
+            var sample = 0;
+            recorder.SetupGet(r => r.Levels).Returns(() => new Levels(
+                (float)(0.002 + (0.25 * Math.Pow(Math.Sin(sample * 0.53), 6))), 0.002f));
+            for (; sample < model.History.Length; sample++)
+            {
+                timer.Pulse();
+            }
+            recorder.SetupGet(r => r.Levels).Returns(new Levels(0.12f, 0.035f));
             timer.Pulse();
             Click("Open folder");
             PressShortcut(window.CompactButton, Key.M);
@@ -106,10 +114,22 @@ public sealed partial class RecorderViewModelTests
             Assert.False(window.RecorderSurface.IsVisible);
             PressLogShortcut(Button("Full view"));
             folders.Verify(f => f.OpenDestination(logFolder), Times.Exactly(2));
-            Assert.Equal(["Full view", "Finish & save", "Pause"], controls.Where(b => b.IsVisible).Select(b => b.Content));
+            Assert.Equal(["Pause", "Finish & save", "Full view"], controls.Where(b => b.IsVisible).Select(b => b.Content));
+            var compactHeight = window.Height;
+            window.SetCompactDetails(true);
+            window.UpdateLayout();
+            Assert.True(window.Height > compactHeight);
+            Assert.True(window.CompactMicrophone.IsVisible);
             Assert.True(window.CompactMicrophone.Value > window.CompactOutput.Value);
             Assert.True(window.CompactOutput.Value > 0);
             Assert.Contains(Descendants(window.CompactSurface).OfType<TextBlock>(), text => text.Text == "00:00:38");
+            if (!maximized)
+            {
+                SaveScreenshot(window, "compact-expanded");
+            }
+            window.SetCompactDetails(false);
+            window.UpdateLayout();
+            Assert.Equal(compactHeight, window.Height);
             if (!maximized)
             {
                 SaveScreenshot(window, "compact");

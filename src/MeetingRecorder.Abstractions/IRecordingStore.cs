@@ -15,4 +15,10 @@ public interface IRecordingStore
     /// </param>
     /// <param name="cancellationToken">Signals cancellation of the operation.</param>
     Task<IRecordingDestination> CreateAsync(RecordingSettings settings, CancellationToken cancellationToken);
+
+    /// <summary>Renames published files without overwriting other files.</summary>
+    /// <param name="result">The original published session.</param>
+    /// <param name="name">The new file stem.</param>
+    /// <param name="cancellationToken">Cancels before the first move.</param>
+    Task<RecordingResult> RenameAsync(RecordingResult result, RecordingName name, CancellationToken cancellationToken);
 }

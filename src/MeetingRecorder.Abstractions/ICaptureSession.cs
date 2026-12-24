@@ -19,6 +19,11 @@ public interface ICaptureSession : IDisposable
     /// <summary>Latest part boundary, preserved across pauses.</summary>
     ActivePart? CurrentPart { get; }
 
+    /// <summary>Applies source mutes on the captured audio timeline.</summary>
+    /// <param name="microphone">Exclude microphone samples.</param>
+    /// <param name="playback">Exclude playback samples.</param>
+    void SetMuted(bool microphone, bool playback);
+
     /// <summary>
     /// Starts the pinned devices for the selected mode and returns the opening QPC in 100
     /// ns units.

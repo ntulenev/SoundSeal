@@ -18,11 +18,15 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
     /// </param>
     /// <param name="clock">The shared monotonic clock used to align capture.</param>
     /// <param name="logger">The logger for failures reported by this component.</param>
-    public RecordingCoordinator(ICaptureFactory factory, IRecordingClock clock, ILogger<RecordingCoordinator> logger)
+    /// <param name="store">Updates names of the published files.</param>
+    public RecordingCoordinator(ICaptureFactory factory, IRecordingClock clock, ILogger<RecordingCoordinator> logger,
+        IRecordingStore store)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(store);
+        _store = store;
         _factory = factory;
         _clock = clock;
         _logger = logger;
@@ -36,6 +40,36 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
 
     /// <inheritdoc/>
     public ActivePart? CurrentPart => _session?.CurrentPart;
+
+    /// <inheritdoc/>
+    public async Task RenameAsync(RecordingName name, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var requested = _snapshot;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (ReferenceEquals(requested, _snapshot) && requested.State == RecorderState.Saved)
+            {
+                var result = await _store.RenameAsync(requested.Result!, name, cancellationToken).ConfigureAwait(false);
+                _snapshot = new(result.IsSuccessful ? RecorderState.Saved : RecorderState.Error, result: result);
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetMuted(bool microphone, bool playback)
+    {
+        var owner = _session;
+        if (_snapshot.State is RecorderState.Recording or RecorderState.Paused)
+        {
+            owner?.SetMuted(microphone, playback);
+        }
+    }
 
     /// <inheritdoc/>
     public Levels Levels => _snapshot.State == RecorderState.Recording
@@ -325,6 +359,7 @@ public sealed partial class RecordingCoordinator : IRecorder, IDisposable
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ICaptureFactory _factory;
+    private readonly IRecordingStore _store;
     private readonly IRecordingClock _clock;
     private readonly ILogger<RecordingCoordinator> _logger;
     private Dictionary<string, object?> _recordingContext = [];

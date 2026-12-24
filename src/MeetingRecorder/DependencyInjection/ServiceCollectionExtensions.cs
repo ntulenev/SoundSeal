@@ -26,6 +26,7 @@ internal static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(logFolder);
         return services.AddSingleton<IUiTimer, UiTimer>()
             .AddSingleton<RecorderTray>()
+            .AddSingleton<RecorderPreferences>()
             .AddSingleton(_ => new RecordingLinkClipboard(System.Windows.Clipboard.SetText))
             .AddSingleton<IFolderLauncher, FolderLauncher>()
             .AddSingleton<IFolderCatalog, FolderCatalog>()
@@ -35,6 +36,7 @@ internal static class ServiceCollectionExtensions
             .AddSingleton<RecorderViewModel>()
             .AddSingleton(provider => new MainWindow(provider.GetRequiredService<RecorderViewModel>(),
                 provider.GetRequiredService<FolderBrowserViewModel>(), provider.GetRequiredService<ISoundCheck>(),
-                logFolder, provider.GetRequiredService<ILogger<SoundCheckDialog>>()));
+                logFolder, provider.GetRequiredService<ILogger<SoundCheckDialog>>(),
+                provider.GetRequiredService<RecorderPreferences>()));
     }
 }

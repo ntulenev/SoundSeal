@@ -78,6 +78,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             if (CanEdit && Enum.IsDefined(value) && SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(ResultFooter));
+                OnPropertyChanged(nameof(SettingsSummary));
             }
         }
     } = RecordingFileFormat.Mp3;
@@ -93,6 +94,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SmartSplit));
                 OnPropertyChanged(nameof(SplitHint));
                 OnPropertyChanged(nameof(ResultFooter));
+                OnPropertyChanged(nameof(SettingsSummary));
             }
         }
     } = RecordingLayout.QuarterHourParts;
@@ -109,6 +111,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             {
                 OnPropertyChanged(nameof(SplitHint));
                 OnPropertyChanged(nameof(ResultFooter));
+                OnPropertyChanged(nameof(SettingsSummary));
             }
         }
     } = true;
@@ -162,6 +165,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             if (SetProperty(ref field, value))
             {
                 FileActionStatus = string.Empty;
+                if (CanEdit && !ValidFolder)
+                {
+                    SettingsExpanded = true;
+                }
                 Refresh();
             }
         }
@@ -219,6 +226,10 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         if (Display.HasResult)
         {
             _editingSettings = !_editingSettings;
+            if (_editingSettings)
+            {
+                SettingsExpanded = true;
+            }
             FileActionStatus = string.Empty;
             Refresh();
             UpdateResultVisibility();
@@ -356,6 +367,27 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     /// <param name="file">The selected published file.</param>
     internal void CopyPath(RecordingFile file) => CopyText(file, link: false);
 
+    internal async Task RenameAsync(string name, CancellationToken cancellationToken)
+    {
+        if (!ShowResults || !Display.CanClear)
+        {
+            return;
+        }
+
+        try
+        {
+            await _recorder.RenameAsync(new RecordingName(name), cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new RecordingException("Enter a valid file name without a path.", ex);
+        }
+        Refresh();
+        FileActionStatus = Display.CanClear ? "Recording renamed." : string.Empty;
+    }
+
+    internal void ShowFileNotice(string message) => FileActionStatus = message;
+
     private void CopyText(RecordingFile file, bool link)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -384,11 +416,25 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Copies selected parts in recording order.</summary>
+    /// <param name="files">The selected published files.</param>
+    internal void CopySelection(IReadOnlyCollection<RecordingFile> files) =>
+        CopyData(SelectionData(files), files.Count);
+
+    internal DataObject? SelectionData(IReadOnlyCollection<RecordingFile> files)
+    {
+        var selected = Display.Files.Where(files.Contains).ToArray();
+        return selected.Length == files.Count ? MakeDropData(selected) : null;
+    }
+
     /// <summary>Copies one selected file or all published parts for pasting.</summary>
     /// <param name="part">The selected file, or null for the full recording.</param>
-    internal void CopyFiles(RecordingFile? part)
+    internal void CopyFiles(RecordingFile? part) =>
+        CopyData(CreateDragData(part), part is null ? Display.Files.Count : 1);
+
+    private void CopyData(DataObject? data, int count)
     {
-        if (CreateDragData(part) is not { } data)
+        if (data is null)
         {
             return;
         }
@@ -396,12 +442,12 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         try
         {
             _clipboard.CopyFiles(data);
-            FileActionStatus = part is null && Display.Files.Count > 1
-                ? $"{Display.Files.Count} files copied." : "File copied.";
+            FileActionStatus = count > 1
+                ? $"{count} files copied." : "File copied.";
         }
         catch (RecordingException ex)
         {
-            LogFileActionFailure(_logger, ex, "CopyFiles", part?.Value ?? Display.ResultFolder ?? Folder);
+            LogFileActionFailure(_logger, ex, "CopyFiles", Display.ResultFolder ?? Folder);
             FileActionStatus = ex.Message;
         }
     }
@@ -422,6 +468,11 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             }
             files = [part];
         }
+        return MakeDropData(files);
+    }
+
+    private DataObject? MakeDropData(IReadOnlyList<RecordingFile> files)
+    {
         if (files.Count == 0)
         {
             return null;
@@ -589,10 +640,13 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
     private RecorderDisplay MonitorRecording(RecorderDisplay display, TimeSpan elapsed)
     {
-        var peaks = display.Peaks;
+        var peaks = new Levels(MicrophoneMuted ? 0 : display.Peaks.Microphone,
+            OutputMuted ? 0 : display.Peaks.Computer, !MicrophoneMuted && display.Peaks.MicrophoneRecovering);
+        var part = _recorder.CurrentPart;
+        UpdatePosition(elapsed, part);
         var signal = (UsesMicrophone && RecorderDisplay.HasSignal(peaks.Microphone.Value))
             || (UsesOutput && RecorderDisplay.HasSignal(peaks.Computer.Value));
-        if (!display.CanPause || signal || peaks.MicrophoneRecovering)
+        if (!display.CanPause || AllMuted || signal || peaks.MicrophoneRecovering)
         {
             _silentSince = null;
         }
@@ -603,10 +657,14 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         var silent = _silentSince is { } start && elapsed - start >= _silenceDelay;
         return display with
         {
-            StatusMessage = _lowSpace ? $"{display.State} · Low disk space" : silent ? "Recording · No signal" : null,
-            IsWarning = silent || _lowSpace || peaks.MicrophoneRecovering,
+            Peaks = peaks,
+            MicrophoneMuted = MicrophoneMuted,
+            OutputMuted = OutputMuted,
+            StatusMessage = _lowSpace ? $"{display.State} · Low disk space" : AllMuted ? $"{display.State} · Muted"
+                : silent ? "Recording · No signal" : null,
+            IsWarning = silent || AllMuted || _lowSpace || peaks.MicrophoneRecovering,
             SessionProgress = RecorderDisplay.Progress(elapsed, Layout, Format, SmartSplit,
-                _recorder.CurrentPart, paused: display.CanResume),
+                part, paused: display.CanResume),
             Detail = _lowSpace ? "Less than 100 MB free. Finish soon to avoid losing audio."
                 : silent ? "No signal for 15 seconds. Check your devices and mute settings." : display.Detail
         };
@@ -628,6 +686,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             }
         }
         Refresh(timerTick: true);
+        UpdateHistory();
         if (Display.CanFinish && Environment.TickCount64 >= _nextSpaceCheck && _spaceCheck is null
             && RecordingFolder.TryParse(Folder, out var folder))
         {
@@ -640,6 +699,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(ShowResults));
         OnPropertyChanged(nameof(ShowSetup));
+        OnPropertyChanged(nameof(ShowOptions));
     }
 
     private void Refresh(bool timerTick = false)
@@ -652,6 +712,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
         {
             if (Display.CanEdit)
             {
+                ResetMonitor();
                 _lowSpace = false;
                 _nextSpaceCheck = 0;
                 _spaceCheck = null;
@@ -673,6 +734,7 @@ internal sealed partial class RecorderViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(MissingMicrophone));
             OnPropertyChanged(nameof(MissingOutput));
             OnPropertyChanged(nameof(ResultFooter));
+            OnPropertyChanged(nameof(ShowOptions));
             OnPropertyChanged(nameof(ValidFolder));
             OnPropertyChanged(nameof(FolderHint));
         }

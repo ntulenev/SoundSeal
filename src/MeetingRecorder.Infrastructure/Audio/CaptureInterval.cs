@@ -32,10 +32,12 @@ internal sealed partial class CaptureInterval
     /// <param name="continueWithoutMicrophone">
     /// Whether computer audio may continue while the microphone recovers.
     /// </param>
+    /// <param name="mutes">Session mute transitions shared across intervals.</param>
     internal CaptureInterval(EndpointId? microphone, EndpointId? outputId, IRecordingClock clock,
         Func<EndpointId, bool, IInputEndpoint> open, IPcmSink file,
         Action<Levels> meter, Action<RecordingProblem> interrupt, int capacity,
-        ILogger<CaptureInterval> logger, CancellationToken cancellationToken, bool continueWithoutMicrophone = false)
+        ILogger<CaptureInterval> logger, CancellationToken cancellationToken, bool continueWithoutMicrophone = false,
+        SourceMutes? mutes = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(open);
@@ -46,6 +48,7 @@ internal sealed partial class CaptureInterval
         _clock = clock;
         _capacity = capacity;
         _continueWithoutMicrophone = continueWithoutMicrophone;
+        _mutes = mutes;
         _logger = logger;
         _lastMixedBatch = _created;
         _interrupt = interrupt;
@@ -208,7 +211,7 @@ internal sealed partial class CaptureInterval
         try
         {
             var start = await Started.WaitAsync(cancellationToken).ConfigureAwait(false);
-            mixer = new IntervalMixer(start, file, meter, _continueWithoutMicrophone);
+            mixer = new IntervalMixer(start, file, meter, _continueWithoutMicrophone, _mutes);
             await foreach (var batch in _queue.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 MixBatch(mixer, batch);
@@ -293,6 +296,7 @@ internal sealed partial class CaptureInterval
     private readonly ILogger<CaptureInterval> _logger;
     private readonly int _capacity;
     private readonly bool _continueWithoutMicrophone;
+    private readonly SourceMutes? _mutes;
     private readonly long _created = Stopwatch.GetTimestamp();
     private readonly TaskCompletionSource<CaptureTimestamp> _ready =
         new(TaskCreationOptions.RunContinuationsAsynchronously);

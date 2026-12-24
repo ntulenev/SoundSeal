@@ -44,6 +44,7 @@ internal abstract partial class FileDestination : IRecordingDestination
         try
         {
             WriteBlock(block);
+            _envelope.Append(block);
             Frames = Frames.Value + block.Frames.Value;
         }
         catch (Exception ex) when (IsFileError(ex))
@@ -183,7 +184,7 @@ internal abstract partial class FileDestination : IRecordingDestination
             FinishFile();
             CloseFile();
             File.Move(_temporary.Value, _final.Value);
-            return new(_final, Frames, problem, true);
+            return RecordingResult.PublishedFile(_final, Frames, problem, _envelope.Finish(EncodedSize()));
         }
         catch (Exception ex) when (IsFileError(ex))
         {
@@ -207,6 +208,19 @@ internal abstract partial class FileDestination : IRecordingDestination
     private static partial void LogFileFailure(ILogger logger, Exception exception, string operation,
         string temporaryPath, string finalPath, long frames);
 
+    private long? EncodedSize()
+    {
+        try
+        {
+            return new FileInfo(_final.Value).Length;
+        }
+        catch (Exception ex) when (IsFileError(ex))
+        {
+            // Metadata can become unavailable after a successful publish.
+            return null;
+        }
+    }
+
     protected abstract void WriteBlock(Pcm16Block block);
 
     protected abstract void FinishFile();
@@ -224,6 +238,7 @@ internal abstract partial class FileDestination : IRecordingDestination
     private const string PARTIAL_EXTENSION = ".partial";
 
     private readonly RecordingFile _temporary;
+    private readonly AudioEnvelope _envelope = new();
     private readonly RecordingFile _final;
     private readonly ILogger _logger;
     private bool _writeFailed;

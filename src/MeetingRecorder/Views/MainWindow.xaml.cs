@@ -7,6 +7,7 @@ using System.Windows.Input;
 
 using MeetingRecorder.Abstractions;
 using MeetingRecorder.Domain;
+using MeetingRecorder.Platform;
 using MeetingRecorder.ViewModels;
 
 using Microsoft.Extensions.Logging;
@@ -26,37 +27,108 @@ public partial class MainWindow : Window
     /// <param name="soundCheckLogger">
     /// The logger passed to each sound-check dialog.
     /// </param>
+    /// <param name="preferences">Window appearance and setup preferences.</param>
     internal MainWindow(RecorderViewModel model, FolderBrowserViewModel browser, ISoundCheck soundCheck,
-        RecordingFolder logFolder, ILogger<SoundCheckDialog> soundCheckLogger)
+        RecordingFolder logFolder, ILogger<SoundCheckDialog> soundCheckLogger, RecorderPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(browser);
         ArgumentNullException.ThrowIfNull(soundCheck);
         ArgumentNullException.ThrowIfNull(soundCheckLogger);
+        ArgumentNullException.ThrowIfNull(preferences);
+        _preferences = preferences;
         _soundCheck = soundCheck;
         _soundCheckLogger = soundCheckLogger;
         _model = model;
         _browser = browser;
         _logFolder = logFolder;
         InitializeComponent();
+        _lightPalette = (ResourceDictionary)System.Windows.Application.LoadComponent(
+            new Uri("/SoundSeal;component/Themes/Light.xaml", UriKind.Relative));
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         const char buildMetadataSeparator = '+';
         VersionLabel.Text = $"Version {version.Split(buildMetadataSeparator)[0]}";
         DataContext = model;
         FolderPanel.DataContext = browser;
+        model.SettingsExpanded = preferences.Expanded;
+        MicaToggle.IsEnabled = WindowBackdrop.Supported;
+        MicaToggle.IsChecked = preferences.Backdrop && MicaToggle.IsEnabled;
+        ThemeSelector.SelectedIndex = preferences.Theme;
+        Activated += OnActivated;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        // Shrink only an auto-expanded window. Keep the user's larger view intact.
+        if (e.Property == MinHeightProperty && IsLoaded && _fullBounds is null
+            && WindowState == WindowState.Normal && MinHeight > 0
+            && (double)e.OldValue > MinHeight && Height <= (double)e.OldValue)
+        {
+            Height = MinHeight;
+        }
     }
 
     /// <inheritdoc/>
     protected override void OnClosed(EventArgs e)
     {
+        StopPlayback();
         _model.PropertyChanged -= OnCompactRecorderChanged;
+        _preferences.Expanded = _model.SettingsExpanded;
+        Activated -= OnActivated;
         _lifetime.Cancel();
         _lifetime.Dispose();
         base.OnClosed(e);
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) =>
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearance();
         RunAsync(_model.InitializeAsync, _lifetime.Token);
+    }
+
+    private void OnAppearance(object sender, RoutedEventArgs e)
+    {
+        if (ThemeSelector.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        _preferences.Theme = ThemeSelector.SelectedIndex;
+        _preferences.Backdrop = MicaToggle.IsChecked == true;
+        ApplyAppearance();
+    }
+
+    private void OnActivated(object? sender, EventArgs e)
+    {
+        if (_preferences.IsLight() != _light)
+        {
+            ApplyAppearance();
+        }
+    }
+
+    private void ApplyAppearance()
+    {
+        var light = _preferences.IsLight();
+        if (light != _light)
+        {
+            if (light)
+            {
+                Resources.MergedDictionaries.Add(_lightPalette);
+            }
+            else
+            {
+                _ = Resources.MergedDictionaries.Remove(_lightPalette);
+            }
+            _light = light;
+        }
+
+        if (IsLoaded)
+        {
+            WindowBackdrop.Apply(this, CanvasRoot, _preferences.Backdrop, light);
+        }
+    }
 
     private void OnRefresh(object sender, RoutedEventArgs e) =>
         RunAsync(_model.RefreshDevicesAsync, _lifetime.Token);
@@ -70,12 +142,20 @@ public partial class MainWindow : Window
             {
                 Owner = this
             };
+            if (_light)
+            {
+                dialog.Resources.MergedDictionaries.Add(_lightPalette);
+            }
             dialog.PreviewKeyDown += OnKeyDown;
             _ = dialog.ShowDialog();
         }
     }
 
-    private void OnSettings(object sender, RoutedEventArgs e) => _model.ToggleSettings();
+    private void OnSettings(object sender, RoutedEventArgs e)
+    {
+        StopPlayback();
+        _model.ToggleSettings();
+    }
 
     private void OnTransportDown(object sender, MouseButtonEventArgs e)
     {
@@ -86,8 +166,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnStart(object sender, RoutedEventArgs e) =>
+    private void OnStart(object sender, RoutedEventArgs e)
+    {
+        StopPlayback();
         RunAsync(_model.StartAsync, _lifetime.Token);
+    }
 
     private void OnPause(object sender, RoutedEventArgs e) =>
         RunAsync(_model.TogglePauseAsync, _lifetime.Token);
@@ -98,11 +181,15 @@ public partial class MainWindow : Window
         RestoreFullView();
     }
 
-    private void OnClear(object sender, RoutedEventArgs e) =>
+    private void OnClear(object sender, RoutedEventArgs e)
+    {
+        StopPlayback();
         RunAsync(_model.ClearAsync, _lifetime.Token);
+    }
 
     private void OnCompactView(object sender, RoutedEventArgs e)
     {
+        SetCompactDetails(false);
         var anchor = CompactButton.PointToScreen(new Point(CompactButton.ActualWidth, 0));
         var position = PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice.Transform(anchor);
         _fullWindowState = WindowState;
@@ -119,6 +206,20 @@ public partial class MainWindow : Window
         Topmost = true;
         _model.PropertyChanged += OnCompactRecorderChanged;
         _ = FullViewButton.Focus();
+    }
+
+    private void OnCompactEnter(object sender, MouseEventArgs e) => SetCompactDetails(true);
+
+    private void OnCompactLeave(object sender, MouseEventArgs e) => SetCompactDetails(false);
+
+    internal void SetCompactDetails(bool expanded)
+    {
+        CompactDetails.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        CompactSurface.Height = expanded ? COMPACT_EXPANDED_HEIGHT : COMPACT_HEIGHT;
+        if (_fullBounds.HasValue && CompactSurface.IsVisible)
+        {
+            Height = CompactSurface.Height;
+        }
     }
 
     private void OnFullView(object sender, RoutedEventArgs e) => RestoreFullView();
@@ -173,7 +274,14 @@ public partial class MainWindow : Window
         var handle = (FrameworkElement)sender;
         if (handle.DataContext is SavedPart part)
         {
-            SavedParts.SelectedItem = part;
+            if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0)
+            {
+                return;
+            }
+            if (!SavedParts.SelectedItems.Contains(part))
+            {
+                SavedParts.SelectedItem = part;
+            }
             _ = SavedParts.Focus();
         }
         _dragOrigin = e.GetPosition(handle);
@@ -205,7 +313,10 @@ public partial class MainWindow : Window
         }
 
         handle.ReleaseMouseCapture();
-        if (_model.CreateDragData((handle.DataContext as SavedPart)?.File) is { } data)
+        var payload = handle.DataContext is SavedPart && SavedParts.SelectedItems.Count > 1
+            ? _model.SelectionData(SelectedFiles())
+            : _model.CreateDragData((handle.DataContext as SavedPart)?.File);
+        if (payload is { } data)
         {
             _ = DragDrop.DoDragDrop(handle, data, DragDropEffects.Copy);
         }
@@ -276,6 +387,11 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_renaming)
+        {
+            e.Cancel = true;
+            return;
+        }
         if (_model.Display.CanEdit)
         {
             return;
@@ -309,9 +425,47 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnRename(object sender, RoutedEventArgs e)
+    {
+        StopPlayback();
+        ShowPanel(folder: false);
+        ExitPanel.Visibility = Visibility.Collapsed;
+        RenamePanel.Visibility = Visibility.Visible;
+        RenameNotice.Text = string.Empty;
+        RecordingNameField.Text = _model.Display.RecordingStem;
+        _ = RecordingNameField.Focus();
+        RecordingNameField.SelectAll();
+    }
+
+    private void OnSaveName(object sender, RoutedEventArgs e) => RunAsync(SaveNameAsync, _lifetime.Token);
+
+    private async Task SaveNameAsync(CancellationToken cancellationToken)
+    {
+        if (_renaming)
+        {
+            return;
+        }
+        _renaming = true;
+        RenamePanel.IsEnabled = false;
+        try
+        {
+            await _model.RenameAsync(RecordingNameField.Text, cancellationToken);
+            HidePanel();
+        }
+        catch (RecordingException ex)
+        {
+            RenameNotice.Text = ex.Message;
+        }
+        finally
+        {
+            _renaming = false;
+            RenamePanel.IsEnabled = true;
+        }
+    }
+
     private void ShowPanel(bool folder)
     {
-        AboutPanel.Visibility = Visibility.Collapsed;
+        RenamePanel.Visibility = AboutPanel.Visibility = Visibility.Collapsed;
         RecorderSurface.IsEnabled = false;
         Overlay.Visibility = Visibility.Visible;
         FolderPanel.Visibility = folder ? Visibility.Visible : Visibility.Collapsed;
@@ -331,7 +485,7 @@ public partial class MainWindow : Window
     {
         RecorderSurface.IsEnabled = false;
         Overlay.Visibility = Visibility.Visible;
-        FolderPanel.Visibility = ExitPanel.Visibility = Visibility.Collapsed;
+        RenamePanel.Visibility = FolderPanel.Visibility = ExitPanel.Visibility = Visibility.Collapsed;
         AboutPanel.Visibility = Visibility.Visible;
         _ = CloseAbout.Focus();
     }
@@ -360,7 +514,7 @@ public partial class MainWindow : Window
         }
         if (Overlay.IsVisible)
         {
-            if (e.Key == Key.Escape)
+            if (e.Key == Key.Escape && !_renaming)
             {
                 HidePanel();
                 e.Handled = true;
@@ -395,11 +549,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private RecordingFile[] SelectedFiles() =>
+        [.. SavedParts.SelectedItems.Cast<SavedPart>().Select(part => part.File)];
+
     private void CopySelection()
     {
-        if (_model.Display.ShowParts && SavedParts.SelectedItem is SavedPart part)
+        if (_model.Display.ShowParts && SavedParts.SelectedItems.Count > 0)
         {
-            _model.CopyFiles(part.File);
+            _model.CopySelection(SelectedFiles());
         }
         else if (_model.Display is { ShowSingleFile: true, CanCopyLink: true, File: { } file })
         {
@@ -452,12 +609,18 @@ public partial class MainWindow : Window
         }
     }
 
+    private readonly RecorderPreferences _preferences;
+    private readonly ResourceDictionary _lightPalette;
+    private bool _light;
+    private const int COMPACT_HEIGHT = 64;
+    private const int COMPACT_EXPANDED_HEIGHT = 118;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ISoundCheck _soundCheck;
     private readonly ILogger<SoundCheckDialog> _soundCheckLogger;
     private readonly RecorderViewModel _model;
     private readonly FolderBrowserViewModel _browser;
     private readonly RecordingFolder _logFolder;
+    private bool _renaming;
     private bool _finishingExit;
     private Point _dragOrigin;
     private Rect? _fullBounds;
