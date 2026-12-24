@@ -12,6 +12,14 @@ namespace MeetingRecorder.ViewModels;
 /// <param name="Length">Actual captured duration of the part.</param>
 internal sealed record SavedPart(int Number, RecordingFile File, TimeSpan Start, TimeSpan Length)
 {
+    internal AudioOverview? Overview { get; init; }
+
+    /// <summary>Amplitude envelope of this part for the file list.</summary>
+    public double[]? Waveform => RecorderDisplay.Wave(Overview);
+
+    /// <summary>Measured file size for this part.</summary>
+    public string Size => RecorderDisplay.Size(Overview?.Bytes);
+
     /// <summary>Start and end on the captured audio timeline.</summary>
     public string Range => $"{RecorderDisplay.Clock(Start)}  –  {RecorderDisplay.Clock(Start + Length)}";
 
@@ -51,7 +59,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
             for (var index = 0; index < PublishedParts.Count; index++)
             {
                 var part = PublishedParts[index];
-                rows[index] = new SavedPart(index + 1, part.File, start, part.Duration.Value);
+                rows[index] = new SavedPart(index + 1, part.File, start, part.Duration.Value) { Overview = part.Overview };
                 start += part.Duration.Value;
             }
             return rows;
@@ -59,6 +67,34 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     }
 
     private IReadOnlyList<PublishedPart> PublishedParts { get; init; } = [];
+
+    /// <summary>Amplitude envelope for the single-file preview.</summary>
+    public double[]? Waveform => PublishedParts.Count == 1 ? Wave(PublishedParts[0].Overview) : null;
+
+    internal static double[]? Wave(AudioOverview? overview)
+    {
+        if (overview is not { Levels.Count: > 0 })
+        {
+            return null;
+        }
+        var maximum = overview.Levels.Max(level => level.Value);
+        return [.. overview.Levels.Select(level => maximum == 0 ? 0 : Math.Sqrt(level.Value / maximum))];
+    }
+
+    internal static string Size(long? bytes)
+    {
+        const double bytesPerMb = 1_000_000;
+        const double bytesPerKb = 1_000;
+        return bytes is null ? string.Empty : bytes < bytesPerMb
+            ? string.Create(CultureInfo.InvariantCulture, $"{bytes.Value / bytesPerKb:0.#} KB")
+            : string.Create(CultureInfo.InvariantCulture, $"{bytes.Value / bytesPerMb:0.#} MB");
+    }
+
+    /// <summary>Combined size of the playable files, when measured.</summary>
+    public string TotalSize => PublishedParts.Count > 0 && PublishedParts.All(p => p.Overview?.Bytes is not null)
+        ? Size(PublishedParts.Sum(p => p.Overview!.Bytes!.Value)) : string.Empty;
+
+    internal string RecordingStem => Files.Count > 0 ? RecordingName.Stem(Files[0]) : string.Empty;
 
     /// <summary>Readable session identity from the original output filename.</summary>
     public string SessionHeading {
@@ -73,7 +109,7 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
                 || !DateTime.TryParseExact(name.AsSpan(start, timestamp.Length), timestamp,
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
             {
-                return ResultHeading;
+                return name is null ? ResultHeading : RecordingStem;
             }
 
             var mode = name[..separator] == nameof(RecordingMode.Audio) ? "Computer audio" : name[..separator];
@@ -143,10 +179,14 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     };
 
     /// <summary>Accessible text for the microphone meter.</summary>
-    public string MicrophoneSignal => Signal(Peaks.Microphone.Value);
+    public string MicrophoneSignal => MicrophoneMuted ? "Muted" : Signal(Peaks.Microphone.Value);
 
     /// <summary>Accessible text for the playback meter.</summary>
-    public string ComputerSignal => Signal(Peaks.Computer.Value);
+    public string ComputerSignal => OutputMuted ? "Muted" : Signal(Peaks.Computer.Value);
+
+    internal bool MicrophoneMuted { get; init; }
+
+    internal bool OutputMuted { get; init; }
 
     /// <summary>Logarithmically scaled microphone meter position.</summary>
     public double MicrophoneLevel => Meter(Peaks.Microphone.Value);
@@ -245,6 +285,16 @@ internal sealed record RecorderDisplay(RecorderState State, string Elapsed, Leve
     internal static bool HasSignal(float peak) => peak >= SIGNAL_DETECTION_THRESHOLD;
 
     internal static string DescribePeak(float peak) => HasSignal(peak) ? "Signal detected" : "Silent";
+
+    /// <summary>Post-mute microphone peak relative to digital full scale.</summary>
+    public string MicrophoneDb => Decibels(Peaks.Microphone.Value);
+
+    /// <summary>Post-mute computer peak relative to digital full scale.</summary>
+    public string ComputerDb => Decibels(Peaks.Computer.Value);
+
+    private static string Decibels(float level) => level > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{AMPLITUDE_TO_DECIBELS * Math.Log10(level):0} dB")
+        : "−∞ dB";
 
     private double Meter(float peak) => State == RecorderState.Recording ? ScalePeak(peak) : 0;
 

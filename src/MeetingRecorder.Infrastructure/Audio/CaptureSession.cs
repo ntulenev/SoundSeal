@@ -51,6 +51,10 @@ internal sealed class CaptureSession : ICaptureSession
     public ActivePart? CurrentPart => _file.CurrentPart;
 
     /// <inheritdoc/>
+    public void SetMuted(bool microphone, bool playback) =>
+        _mutes.Set(_clock.Now, microphone, playback);
+
+    /// <inheritdoc/>
     public Levels Levels {
         get
         {
@@ -74,7 +78,8 @@ internal sealed class CaptureSession : ICaptureSession
         }
 
         _interval = new CaptureInterval(_settings.MicrophoneId, _settings.OutputId, _clock, _open, _file, Update, Fail,
-            _capacity, _logger, _lifetime.Token, continueWithoutMicrophone: _settings.Mode == RecordingMode.Meeting);
+            _capacity, _logger, _lifetime.Token, continueWithoutMicrophone: _settings.Mode == RecordingMode.Meeting,
+            mutes: _mutes);
         return _interval.Started.WaitAsync(cancellationToken);
     }
 
@@ -170,6 +175,7 @@ internal sealed class CaptureSession : ICaptureSession
     private readonly RecordingSettings _settings;
     private readonly IRecordingClock _clock;
     private readonly IRecordingDestination _file;
+    private readonly SourceMutes _mutes = new();
     private readonly Func<EndpointId, bool, IInputEndpoint> _open;
     private readonly int _capacity;
     private readonly ILogger<CaptureInterval> _logger;

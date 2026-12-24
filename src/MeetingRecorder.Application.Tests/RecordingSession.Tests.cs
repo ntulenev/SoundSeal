@@ -23,8 +23,31 @@ public sealed class RecordingSessionTests : IDisposable
             Task.FromResult(new RecordingResult(Path.Combine(Path.GetTempPath(), "meeting.wav"), _frames, null, true)));
         _session.SetupGet(s => s.Problem).Returns((RecordingProblem?)null);
         _session.Setup(s => s.Dispose());
-        _recorder = new(_factory.Object, _clock.Object, new TestLogger<RecordingCoordinator>());
+        _recorder = new(_factory.Object, _clock.Object, new TestLogger<RecordingCoordinator>(), _store.Object);
     }
+
+    /// <summary>Only a published session can be renamed, keeping its timing.</summary>
+    [Fact]
+    public Task RenamingShouldRefreshOnlyThePublishedSession() =>
+        TestDeadline.Run(async token =>
+        {
+            var name = new RecordingName("Team sync");
+            await _recorder.StartAsync(_settings, token);
+            await _recorder.RenameAsync(name, token);
+            _store.VerifyNoOtherCalls();
+            _frames = RecordingFormat.SampleRate;
+            await _recorder.FinishAsync(token);
+            var original = _recorder.Snapshot.Result!;
+            var next = original.Renamed([name.Destination(original.Path!, null)]);
+            _store.Setup(s => s.RenameAsync(original, name, token)).ReturnsAsync(next);
+
+            await _recorder.RenameAsync(name, token);
+
+            Assert.Equal(RecorderState.Saved, _recorder.Snapshot.State);
+            Assert.Equal("Team sync.wav", _recorder.Snapshot.Result!.Path!.Name);
+            Assert.Equal(original.Frames, _recorder.Snapshot.Result.Frames);
+            _store.Verify(s => s.RenameAsync(original, name, token), Times.Once);
+        });
 
     /// <summary>Pauses freeze elapsed time and finish while paused closes once.</summary>
     [Fact(DisplayName = "Pauses freeze elapsed time and finish while paused closes once")]
@@ -401,6 +424,7 @@ public sealed class RecordingSessionTests : IDisposable
     private void RaiseDeviceFailure() =>
         _session.Raise(s => s.Interrupted += null, _session.Object, EventArgs.Empty);
 
+    private readonly Mock<IRecordingStore> _store = new(MockBehavior.Strict);
     private readonly Mock<IRecordingClock> _clock = new(MockBehavior.Strict);
     private readonly Mock<ICaptureFactory> _factory = new(MockBehavior.Strict);
     private readonly Mock<ICaptureSession> _session = new(MockBehavior.Strict);

@@ -19,6 +19,16 @@ public interface IRecorder
     /// <summary>Actual part boundary reported by the active destination.</summary>
     ActivePart? CurrentPart { get; }
 
+    /// <summary>Silences selected sources in this recording only.</summary>
+    /// <param name="microphone">Exclude the microphone from the mix.</param>
+    /// <param name="playback">Exclude computer audio from the mix.</param>
+    void SetMuted(bool microphone, bool playback);
+
+    /// <summary>Renames the files of the last successful recording.</summary>
+    /// <param name="name">The new session name.</param>
+    /// <param name="cancellationToken">Cancels before the first move.</param>
+    Task RenameAsync(RecordingName name, CancellationToken cancellationToken);
+
     /// <summary>Starts a new recording and resets elapsed time.</summary>
     /// <param name="settings">Device IDs and output folder selected by the user.</param>
     /// <param name="cancellationToken">Signals cancellation of the operation.</param>

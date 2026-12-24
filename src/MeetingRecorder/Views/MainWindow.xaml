@@ -1,18 +1,29 @@
 <Window x:Class="MeetingRecorder.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MeetingRecorder.Views"
         xmlns:domain="clr-namespace:MeetingRecorder.Domain;assembly=MeetingRecorder.Domain"
-        Title="{Binding Display.Title}" Icon="{Binding IconPath}" Language="en-US" Width="760" Height="568"
+        Title="{Binding Display.Title}" Icon="{Binding IconPath}" Language="en-US" Width="760" Height="528"
         WindowStartupLocation="CenterScreen" WindowStyle="None" Background="{DynamicResource Canvas}"
-        Foreground="{DynamicResource Bright}" FontFamily="Segoe UI" FontSize="13"
+        Foreground="{DynamicResource Bright}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         Loaded="OnLoaded" Closing="OnClosing" PreviewKeyDown="OnKeyDown" UseLayoutRounding="True">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="70" GlassFrameThickness="0" ResizeBorderThickness="5" CornerRadius="0" UseAeroCaptionButtons="False"/>
+        <WindowChrome CaptionHeight="64" GlassFrameThickness="0" ResizeBorderThickness="5" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Style>
         <Style TargetType="Window">
             <Setter Property="MinWidth" Value="700"/>
-            <Setter Property="MinHeight" Value="568"/>
+            <Setter Property="MinHeight" Value="528"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowOptions}" Value="True"><Setter Property="MinHeight" Value="660"/></DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ShowResults}" Value="True"/>
+                        <Condition Binding="{Binding Display.ShowParts}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="MinHeight" Value="610"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
         </Style>
     </Window.Style>
     <Window.Resources>
@@ -20,8 +31,91 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/SoundSeal;component/Themes/RecorderTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="LivePanel" TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Display.CanEdit}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="PillButton" TargetType="Button" BasedOn="{StaticResource Quiet}">
+                <Setter Property="Width" Value="36"/>
+                <Setter Property="Height" Value="36"/>
+                <Setter Property="Background" Value="{DynamicResource Field}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Ring" BorderThickness="1" Background="{TemplateBinding Background}" CornerRadius="18">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center"
+                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" FontSize="15"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Hover}"/></Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Bright}"/></Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Mute" TargetType="ToggleButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="ToolTip" Value="Mute this source in SoundSeal only"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Surface" Padding="9,4" Background="{DynamicResource Strip}" CornerRadius="7" BorderThickness="1">
+                                <TextBlock x:Name="Action" Foreground="{DynamicResource Bright}" FontSize="12" Text="Mute"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Action" Property="Text" Value="Unmute"/>
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource RecTint}"/>
+                                    <Setter TargetName="Action" Property="Foreground" Value="{DynamicResource Record}"/>
+                                    <Setter Property="ToolTip" Value="Include this source again"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Bright}"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Console" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Display.CanPause}" Value="True"><Setter Property="Background" Value="{DynamicResource RecTint}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Display.CanResume}" Value="True"><Setter Property="Background" Value="{DynamicResource HoldTint}"/></DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="StatusDot" TargetType="FrameworkElement">
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Display.State}" Value="Recording">
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Record}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Display.State}" Value="Error">
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Record}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Display.CanResume}" Value="True">
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Warning}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Display.IsWarning}" Value="True">
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Warning}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="SourceSettings" TargetType="Panel">
                 <Setter Property="Visibility" Value="{Binding ShowSetup, Converter={StaticResource BoolToVisibility}}"/>
+            </Style>
+            <Style x:Key="PlayFile" TargetType="Button" BasedOn="{StaticResource PillButton}">
+                <Setter Property="Tag" Value="&#xE768;"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                <Setter Property="Background" Value="{DynamicResource Selected}"/>
+                <Setter Property="ToolTip" Value="Play recording"/>
+                <Setter Property="Margin" Value="0,0,10,0"/>
+                <Setter Property="AutomationProperties.Name" Value="Play recording"/>
+                <EventSetter Event="Click" Handler="OnPlayFile"/>
             </Style>
             <Style x:Key="FileAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Height" Value="36"/>
@@ -43,10 +137,10 @@
                 <Setter Property="FontFamily" Value="Segoe UI Symbol"/>
                 <Setter Property="FontSize" Value="16"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             </Style>
-            <ContextMenu x:Key="FileMenu" Placement="Bottom" Background="{StaticResource Panel}" Foreground="{StaticResource Bright}"
-                         BorderBrush="{StaticResource Rule}" Padding="4" MaxWidth="520" Opened="OnFileMenuOpened" Closed="OnFileMenuClosed">
+            <ContextMenu x:Key="FileMenu" Placement="Bottom" Background="{DynamicResource Panel}" Foreground="{DynamicResource Bright}"
+                         BorderBrush="{DynamicResource Rule}" Padding="4" MaxWidth="520" Opened="OnFileMenuOpened" Closed="OnFileMenuClosed">
                 <MenuItem IsEnabled="False"/>
                 <Separator/>
                 <MenuItem Header="Copy path" Click="OnCopyPath"/>
@@ -65,13 +159,21 @@
                 <Setter Property="Height" Value="36"/>
                 <Setter Property="Tag" Value="&#xE8C8;"/>
                 <Setter Property="Content" Value="Copy file"/>
-                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                 <Setter Property="ToolTip" Value="Copy the file for pasting (Ctrl+C)"/>
                 <EventSetter Event="Click" Handler="OnCopyFile"/>
             </Style>
             <Style x:Key="Meter" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
                 <Setter Property="Maximum" Value="1"/>
-                <Setter Property="Margin" Value="0,12,0,0"/>
+                <Setter Property="Margin" Value="0,13,0,0"/>
+                <Setter Property="Height" Value="12"/>
+                <Setter Property="OpacityMask">
+                    <Setter.Value>
+                        <DrawingBrush TileMode="Tile" Viewport="0,0,7,12" ViewportUnits="Absolute" Viewbox="0,0,7,12" ViewboxUnits="Absolute">
+                            <DrawingBrush.Drawing><GeometryDrawing Brush="Black" Geometry="M0,0 L5,0 5,12 0,12 Z"/></DrawingBrush.Drawing>
+                        </DrawingBrush>
+                    </Setter.Value>
+                </Setter>
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding Display.CanEdit}" Value="True">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -83,24 +185,25 @@
                 <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
                 <Setter Property="FontSize" Value="17"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                 <Setter Property="Margin" Value="0,0,12,0"/>
             </Style>
             <Style x:Key="FileRow" TargetType="ListBoxItem">
-                <Setter Property="Foreground" Value="{StaticResource Bright}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Bright}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
-                            <Border x:Name="Row" Background="Transparent" BorderBrush="{StaticResource Rule}"
+                            <Border x:Name="Row" Background="Transparent" BorderBrush="{DynamicResource Rule}"
                                     BorderThickness="0,1,0,0" Padding="4,5,14,5">
                                 <ContentPresenter/>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource Field}"/>
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource Field}"/>
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource Panel}"/>
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource Selected}"/>
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -109,7 +212,7 @@
             </Style>
             <Style x:Key="SessionText" TargetType="TextBlock">
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding Display.CanEdit}" Value="True">
@@ -136,9 +239,9 @@
             </Style>
         </ResourceDictionary>
     </Window.Resources>
-    <Grid Background="{StaticResource Canvas}">
+    <Grid x:Name="CanvasRoot" Background="{DynamicResource Canvas}">
         <Grid x:Name="RecorderSurface">
-            <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition/></Grid.RowDefinitions>
             <DockPanel Margin="18,0,15,0">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button x:Name="SettingsButton" Margin="0,0,14,0" Click="OnSettings"
@@ -160,7 +263,7 @@
                             Click="OnCompactView" Visibility="{Binding Display.CanFinish, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="Keep recording controls above other windows (Ctrl+M)"/>
                     <Button x:Name="AboutButton" Tag="&#xE946;" Width="36" Height="34" Style="{StaticResource Quiet}"
-                            Click="OnAbout" ToolTip="About SoundSeal and keyboard shortcuts" AutomationProperties.Name="About SoundSeal"/>
+                            Click="OnAbout" ToolTip="Appearance, shortcuts and About SoundSeal" AutomationProperties.Name="About SoundSeal"/>
                     <Button Content="─" Width="40" Height="34" Style="{StaticResource Quiet}" Margin="0,0,6,0"
                             Click="OnMinimize" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
                     <Button Content="✕" Width="40" Height="34" Style="{StaticResource Quiet}"
@@ -177,15 +280,48 @@
                     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/><RowDefinition/>
                 </Grid.RowDefinitions>
-                <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="23,14">
+                <Border Style="{StaticResource Console}" CornerRadius="16" Padding="21,13">
+                    <Grid>
+                        <Border Margin="-21,-13" CornerRadius="16" Background="{DynamicResource Panel}">
+                            <Border.OpacityMask>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#44FFFFFF" Offset="0"/>
+                                    <GradientStop Color="#FF000000" Offset=".85"/>
+                                </LinearGradientBrush>
+                            </Border.OpacityMask>
+                        </Border>
+                        <Viewbox Height="88" Margin="185,1,86,1" IsHitTestVisible="False" Stretch="Fill"
+                                 Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <Viewbox.OpacityMask>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="Transparent" Offset="0"/>
+                                    <GradientStop Color="#FF000000" Offset=".24"/>
+                                    <GradientStop Color="#FF000000" Offset=".57"/>
+                                    <GradientStop Color="Transparent" Offset=".93"/>
+                                </LinearGradientBrush>
+                            </Viewbox.OpacityMask>
+                            <Canvas Width="374" Height="112" ClipToBounds="True">
+                                <Path Data="M0,67 C72,107 90,-52 177,43 S296,155 375,42" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.060"/>
+                                <Path Data="M0,68 C72,103 90,-44 177,47 S296,146 375,39" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.072"/>
+                                <Path Data="M0,69 C72,99 90,-36 177,51 S296,137 375,36" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.084"/>
+                                <Path Data="M0,70 C72,95 90,-28 177,55 S296,128 375,33" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.096"/>
+                                <Path Data="M0,71 C72,91 90,-20 177,59 S296,119 375,30" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.108"/>
+                                <Path Data="M0,72 C72,87 90,-12 177,63 S296,110 375,27" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.120"/>
+                                <Path Data="M0,73 C72,83 90,-4 177,67 S296,101 375,24" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.132"/>
+                                <Path Data="M0,74 C72,79 90,4 177,71 S296,92 375,21" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.144"/>
+                                <Path Data="M0,75 C72,75 90,12 177,75 S296,83 375,18" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.156"/>
+                                <Path Data="M0,76 C72,71 90,20 177,79 S296,74 375,15" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.168"/>
+                                <Path Data="M0,77 C72,67 90,28 177,83 S296,65 375,12" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.180"/>
+                            </Canvas>
+                        </Viewbox>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
                             <DockPanel Margin="2,2,0,0">
-                                <TextBlock Foreground="{Binding Display.StatusColor}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                <TextBlock VerticalAlignment="Center" Margin="0,0,8,0"
                                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15">
                                     <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource StatusDot}">
                                             <Setter Property="Text" Value="&#xEA3B;"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Display.Status}" Value="Saved">
@@ -207,8 +343,21 @@
                             <TextBlock Text="{Binding Display.Elapsed}" FontSize="51" FontWeight="SemiBold"
                                        Typography.NumeralAlignment="Tabular" AutomationProperties.Name="Elapsed time"/>
                         </StackPanel>
+                        <local:SignalWave Margin="220,12,20,0" Height="58" Samples="{Binding History}" IsHitTestVisible="False"
+                                          Visibility="{Binding Display.CanFinish, Converter={StaticResource BoolToVisibility}}">
+                            <local:SignalWave.Style>
+                                <Style TargetType="local:SignalWave">
+                                    <Setter Property="Foreground" Value="{DynamicResource Record}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Display.CanResume}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </local:SignalWave.Style>
+                        </local:SignalWave>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" PreviewMouseLeftButtonDown="OnTransportDown">
-                            <Button x:Name="StartButton" Tag="&#xE7C8;" Width="172" Height="46" FontSize="15" ToolTip="Start recording (Ctrl+R)"
+                            <Button x:Name="StartButton" Tag="&#xE7C8;" Width="162" Height="48" FontSize="15" ToolTip="Start recording (Ctrl+R)"
                                     Click="OnStart" IsEnabled="{Binding CanStart}"
                                     Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
                                 <Button.Style>
@@ -232,75 +381,82 @@
                                         </Style.Triggers>
                                     </Style>
                                 </StackPanel.Style>
-                                <Button x:Name="FinishButton" Content="Finish &amp; save" Tag="&#xE71A;" Margin="0,0,10,0" Height="46"
+                                <Button x:Name="FinishButton" Content="Finish &amp; save" Tag="&#xE71A;" Margin="0,0,10,0" Height="48"
                                         FontSize="14" Click="OnFinish" ToolTip="Finish and save (Ctrl+Shift+S)" IsEnabled="{Binding Display.CanFinish}"/>
                                 <Button x:Name="PauseButton" Content="{Binding Display.PauseLabel}" Style="{StaticResource Transport}"
-                                        Width="172" Height="46" FontSize="15" Click="OnPause" ToolTip="Pause or resume (Ctrl+P)"
+                                        Width="162" Height="48" FontSize="15" Click="OnPause" ToolTip="Pause or resume (Ctrl+P)"
                                         IsEnabled="{Binding Display.CanFinish}"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>
+                    </Grid>
                 </Border>
-                <Grid Grid.Row="1" Margin="0,20,0,0" Style="{StaticResource SourceSettings}">
-                    <DockPanel Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
-                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" x:Name="RefreshButton" Tag="&#xE72C;" Width="36" Height="36"
-                                AutomationProperties.Name="Refresh devices" ToolTip="Refresh devices"
-                                Style="{StaticResource Quiet}" IsEnabled="{Binding CanEdit}" Click="OnRefresh"/>
-                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Check sound" Tag="&#xE767;"
-                                Margin="0,0,6,0" IsEnabled="{Binding CanCheckSound}" Click="OnCheckSound"/>
-                        <Border Background="{StaticResource Field}" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
+                <Grid Grid.Row="1" Margin="0,17,0,0" Style="{StaticResource SourceSettings}">
+                    <StackPanel Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                        <Border Background="{DynamicResource Field}" CornerRadius="12" Padding="4">
                             <ListBox x:Name="ModeSelector" ItemContainerStyle="{StaticResource ModeOption}"
-                                     Background="Transparent" BorderThickness="0" Padding="0" FontSize="13"
+                                     Background="Transparent" BorderThickness="0" FontSize="13"
                                      SelectedValuePath="Tag" SelectedValue="{Binding Mode, Mode=TwoWay}"
                                      IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Recording mode">
                                 <ListBox.Template>
                                     <ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate>
                                 </ListBox.Template>
                                 <ListBox.ItemsPanel>
-                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
-                                <ListBoxItem Content="Meeting" Tag="{x:Static domain:RecordingMode.Meeting}"/>
-                                <ListBoxItem Content="Computer audio" Tag="{x:Static domain:RecordingMode.Audio}"/>
-                                <ListBoxItem Content="Dictaphone" Tag="{x:Static domain:RecordingMode.Dictaphone}"/>
+                                <ListBoxItem Content="Meeting" Tag="{x:Static domain:RecordingMode.Meeting}" ToolTip="Mic + computer"/>
+                                <ListBoxItem Content="Computer audio" Tag="{x:Static domain:RecordingMode.Audio}" ToolTip="Playback only"/>
+                                <ListBoxItem Content="Dictaphone" Tag="{x:Static domain:RecordingMode.Dictaphone}" ToolTip="Microphone only"/>
                             </ListBox>
                         </Border>
-                    </DockPanel>
-                    <TextBlock Style="{StaticResource SessionText}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Bright}"
-                               Text="{Binding SelectedItem.Content, ElementName=ModeSelector}"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <TextBlock Style="{StaticResource SessionText}" Text="{Binding SelectedItem.Content, ElementName=FormatSelector}"/>
-                        <TextBlock Style="{StaticResource SessionText}" Text="  ·  "/>
-                        <TextBlock Style="{StaticResource SessionText}" Text="{Binding Display.SessionProgress}"/>
+                        <DockPanel Margin="0,10,0,7">
+                            <Button DockPanel.Dock="Right" x:Name="RefreshButton" Tag="&#xE72C;" Width="34" Height="34"
+                                    AutomationProperties.Name="Refresh devices" ToolTip="Refresh devices"
+                                    Style="{StaticResource Quiet}" IsEnabled="{Binding CanEdit}" Click="OnRefresh"/>
+                            <Button DockPanel.Dock="Right" Content="Check sound" Tag="&#xE767;" Style="{StaticResource Quiet}"
+                                    Margin="0,0,4,0" Height="34" IsEnabled="{Binding CanCheckSound}" Click="OnCheckSound"/>
+                            <TextBlock Text="Audio sources" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding Display.CanFinish, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,1,0,10">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Display.SessionProgress}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelectedItem.Content, ElementName=ModeSelector}" FontSize="16" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <StackPanel Margin="0,0,0,15">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Layout}" Value="SingleFile">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Grid Height="6">
+                                <Border Background="{DynamicResource Rule}" CornerRadius="3"/>
+                                <ProgressBar Maximum="1" Height="6" Value="{Binding PartFraction, Mode=OneWay}" AutomationProperties.Name="Current part"/>
+                                <Border Background="{DynamicResource Accent}" Opacity="0.35" RenderTransformOrigin="1,0.5" CornerRadius="3">
+                                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding QuietWindow}"/></Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                            <DockPanel Margin="0,7,0,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource Muted}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SplitHint}"/>
+                                <TextBlock Text="{Binding PartCaption}"/>
+                            </DockPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
-                <UniformGrid Grid.Row="2" Margin="-10,0">
-                    <UniformGrid.Style>
-                        <Style TargetType="UniformGrid" BasedOn="{StaticResource SourceSettings}">
-                            <Setter Property="Rows" Value="1"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Display.CanEdit}" Value="False">
-                                    <Setter Property="Columns" Value="1"/>
-                                    <Setter Property="Rows" Value="0"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </UniformGrid.Style>
-                    <StackPanel Margin="10,19,10,0" Visibility="{Binding UsesMicrophone, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource SessionText}" FontSize="13"
-                                       Text="{Binding Display.MicrophoneSignal}" Foreground="{StaticResource Muted}"/>
-                            <TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                       Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Text="Microphone" FontSize="15" FontWeight="SemiBold"/>
-                        </DockPanel>
-                        <ComboBox Margin="0,9,0,0" ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}"
+                <UniformGrid Grid.Row="2" Margin="-6,0" Rows="1" Style="{StaticResource SourceSettings}">
+                    <Grid Margin="6,0" Visibility="{Binding UsesMicrophone, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox Tag="Device" Height="70" ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}"
                                   Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}"
                                   ToolTip="{Binding Microphone.Name}" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Microphone device">
                             <ComboBox.Style>
                                 <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding MissingMicrophone}" Value="True">
-                                            <Setter Property="BorderBrush" Value="{StaticResource Warning}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -309,26 +465,56 @@
                                 <DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="530" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/></DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <TextBlock Style="{StaticResource SessionText}" Margin="0,5,0,0" Text="{Binding Microphone.Name}" ToolTip="{Binding Microphone.Name}"/>
-                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding Display.MicrophoneLevel, Mode=OneWay}"
-                                     AutomationProperties.Name="Microphone level"/>
-                    </StackPanel>
-                    <StackPanel Margin="10,19,10,0" Visibility="{Binding UsesOutput, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource SessionText}" FontSize="13"
-                                       Text="{Binding Display.ComputerSignal}" Foreground="{StaticResource Muted}"/>
-                            <TextBlock Text="&#xE7F5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                       Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Text="Computer audio" FontSize="15" FontWeight="SemiBold"/>
+                        <DockPanel Margin="15,0,31,0" IsHitTestVisible="False"
+                                   Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20"
+                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Microphone" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock TextTrimming="CharacterEllipsis" Margin="0,3,0,0" Foreground="{DynamicResource Muted}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Microphone.Name}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MissingMicrophone}" Value="True">
+                                                    <Setter Property="Text" Value="No device selected"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
                         </DockPanel>
-                        <ComboBox Margin="0,9,0,0" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}"
+                        <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" CornerRadius="10"
+                                Padding="15,11,15,12" Style="{StaticResource LivePanel}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Mute}" IsChecked="{Binding MicrophoneMuted}"
+                                                  IsEnabled="{Binding Display.CanFinish}" AutomationProperties.Name="Mute microphone in recording"/>
+                                    <TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                               Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Microphone" FontSize="15" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource SessionText}" Margin="0,4,0,0" Text="{Binding Microphone.Name}" ToolTip="{Binding Microphone.Name}"/>
+                                <ProgressBar Style="{StaticResource Meter}" Value="{Binding Display.MicrophoneLevel, Mode=OneWay}"
+                                             AutomationProperties.Name="Microphone level"/>
+                                <DockPanel Margin="0,7,0,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource Muted}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Display.MicrophoneDb}" Typography.NumeralAlignment="Tabular"/>
+                                    <TextBlock Text="{Binding Display.MicrophoneSignal}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="6,0" Visibility="{Binding UsesOutput, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox Tag="Device" Height="70" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}"
                                   Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}"
                                   ToolTip="{Binding Output.Name}" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Computer audio device">
                             <ComboBox.Style>
                                 <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding MissingOutput}" Value="True">
-                                            <Setter Property="BorderBrush" Value="{StaticResource Warning}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Warning}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -337,15 +523,78 @@
                                 <DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="530" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/></DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <TextBlock Style="{StaticResource SessionText}" Margin="0,5,0,0" Text="{Binding Output.Name}" ToolTip="{Binding Output.Name}"/>
-                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding Display.ComputerLevel, Mode=OneWay}"
-                                     AutomationProperties.Name="Computer audio level"/>
-                    </StackPanel>
+                        <DockPanel Margin="15,0,31,0" IsHitTestVisible="False"
+                                   Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="&#xE7F5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20"
+                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Computer audio" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock TextTrimming="CharacterEllipsis" Margin="0,3,0,0" Foreground="{DynamicResource Muted}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Output.Name}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MissingOutput}" Value="True">
+                                                    <Setter Property="Text" Value="No device selected"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" CornerRadius="10"
+                                Padding="15,11,15,12" Style="{StaticResource LivePanel}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Mute}" IsChecked="{Binding OutputMuted}"
+                                                  IsEnabled="{Binding Display.CanFinish}" AutomationProperties.Name="Mute computer audio in recording"/>
+                                    <TextBlock Text="&#xE7F5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                               Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Computer audio" FontSize="15" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource SessionText}" Margin="0,4,0,0" Text="{Binding Output.Name}" ToolTip="{Binding Output.Name}"/>
+                                <ProgressBar Style="{StaticResource Meter}" Value="{Binding Display.ComputerLevel, Mode=OneWay}"
+                                             AutomationProperties.Name="Computer audio level"/>
+                                <DockPanel Margin="0,7,0,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource Muted}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Display.ComputerDb}" Typography.NumeralAlignment="Tabular"/>
+                                    <TextBlock Text="{Binding Display.ComputerSignal}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </UniformGrid>
-                <Border Grid.Row="3" Margin="0,22,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Rule}" Padding="0,16,0,0"
+                <Border Grid.Row="3" Margin="0,17,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Rule}" Padding="0,9,0,0"
                         Visibility="{Binding ShowSetup, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <Grid Margin="0,0,0,14" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                        <ToggleButton x:Name="OptionsButton" Height="40" HorizontalAlignment="Stretch" IsChecked="{Binding SettingsExpanded}" Cursor="Hand"
+                                      AutomationProperties.Name="Recording settings" ToolTip="Show or hide recording settings"
+                                      Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Surface" Background="Transparent" CornerRadius="7" BorderThickness="1" Padding="4,0">
+                                        <DockPanel VerticalAlignment="Center">
+                                            <TextBlock x:Name="Arrow" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE70D;"
+                                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                                            <TextBlock x:Name="Summary" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" Text="{Binding SettingsSummary}"/>
+                                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" Foreground="{DynamicResource Muted}" FontSize="16"
+                                                       VerticalAlignment="Center" Margin="0,0,11,0"/>
+                                            <TextBlock Text="Recording settings" Foreground="{DynamicResource Bright}" FontSize="14" FontWeight="SemiBold"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/>
+                                            <Setter TargetName="Summary" Property="Visibility" Value="Collapsed"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource Field}"/></Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Grid Margin="0,8,0,12" Visibility="{Binding ShowOptions, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
@@ -378,14 +627,27 @@
                                 </CheckBox>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="Recording folder" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                        <TextBlock Text="Recording folder" FontWeight="SemiBold" Margin="0,0,0,7"
+                                   Visibility="{Binding ShowOptions, Converter={StaticResource BoolToVisibility}}"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open folder" Tag="&#xE838;" IsEnabled="{Binding ValidFolder}" ToolTip="Open folder (Ctrl+O)" Click="OnOpen" Style="{StaticResource FileAction}" Margin="8,0,0,0"/>
                             <Button DockPanel.Dock="Right" Content="Browse…" Click="OnBrowse" Margin="8,0,0,0" Style="{StaticResource FileAction}"
-                                    Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding CanEdit}"/>
+                                    Visibility="{Binding ShowOptions, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding CanEdit}"/>
                             <Grid>
+                                <DockPanel VerticalAlignment="Center" ToolTip="{Binding Folder}" Margin="5,0,0,0">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ShowOptions}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+                                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" Margin="0,0,12,0"
+                                               Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="16"/>
+                                    <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 <TextBox x:Name="FolderField" Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Recording folder"
-                                         ToolTip="{Binding Folder}" Visibility="{Binding Display.CanEdit, Converter={StaticResource BoolToVisibility}}"
+                                         ToolTip="{Binding Folder}" Visibility="{Binding ShowOptions, Converter={StaticResource BoolToVisibility}}"
                                          IsEnabled="{Binding CanEdit}">
                                     <TextBox.Style>
                                         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -397,10 +659,9 @@
                                         </Style>
                                     </TextBox.Style>
                                 </TextBox>
-                                <TextBlock Style="{StaticResource SessionText}" Text="{Binding Folder}" ToolTip="{Binding Folder}"/>
                             </Grid>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Notice}" Text="{Binding FolderHint}" Margin="0,6,0,0" Foreground="{StaticResource Warning}"/>
+                        <TextBlock Style="{StaticResource Notice}" Text="{Binding FolderHint}" Margin="0,6,0,0" Foreground="{DynamicResource Warning}"/>
                     </StackPanel>
                 </Border>
                 <Grid Grid.Row="4" Margin="0,12,0,0">
@@ -409,12 +670,13 @@
                         <RowDefinition/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{Binding Display.Detail}" Style="{StaticResource Notice}" Foreground="{StaticResource Warning}"/>
+                    <TextBlock Text="{Binding Display.Detail}" Style="{StaticResource Notice}" Foreground="{DynamicResource Warning}"/>
                     <Grid x:Name="Results" Grid.Row="1" Visibility="{Binding ShowResults, Converter={StaticResource BoolToVisibility}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <DockPanel Margin="0,2,0,0">
@@ -423,7 +685,7 @@
                                     <Border x:Name="AllPartsHandle" Style="{StaticResource DragAction}" ToolTip="Drag all saved files in order">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Style="{StaticResource Grip}"/>
-                                            <TextBlock Text="Drag all" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                                            <TextBlock Text="Drag all" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
                                         </StackPanel>
                                     </Border>
                                     <Button x:Name="CopyAll" Content="Copy all files" Tag="&#xE8C8;" Click="OnCopyAll"
@@ -436,13 +698,19 @@
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </DockPanel>
                         <DockPanel Grid.Row="1" Margin="0,2,0,13">
-                            <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource Muted}" Margin="12,0,0,0" Text="{Binding Display.ResultHeading}"/>
+                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" Text="{Binding Display.ResultHeading}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Display.TotalSize}" Foreground="{DynamicResource Muted}" Margin="8,0,0,0"/>
+                            <Button x:Name="RenameButton" DockPanel.Dock="Right" Content="Rename" Click="OnRename"
+                                    Foreground="{DynamicResource Accent}" Style="{StaticResource Quiet}" Padding="4,0" Margin="6,0"
+                                    Visibility="{Binding Display.CanClear, Converter={StaticResource BoolToVisibility}}" ToolTip="Rename this session's files"/>
                             <TextBlock x:Name="SavedLocation" Text="{Binding Display.ResultFolder}" ToolTip="{Binding Display.ResultFolder}"
-                                       Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                       Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
-                        <Border x:Name="SingleResult" Grid.Row="2" Background="{StaticResource Field}" CornerRadius="9" Padding="12,10"
+                        <Border x:Name="SingleResult" Grid.Row="2" Background="{DynamicResource Field}" CornerRadius="9" Padding="12,10"
                                 VerticalAlignment="Top" Visibility="{Binding Display.ShowSingleFile, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
                             <DockPanel>
+                                <Button Style="{StaticResource PlayFile}" Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}"/>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                             Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}">
                                     <Button x:Name="CopySingle" Style="{StaticResource CopyFile}"/>
@@ -458,8 +726,11 @@
                                                VerticalAlignment="Center" FontWeight="SemiBold"/>
                                 </DockPanel>
                             </DockPanel>
+                            <local:SignalWave Samples="{Binding Display.Waveform}" Height="54" Foreground="{DynamicResource Accent}" Margin="5,12,5,4"
+                                              Visibility="{Binding Display.CanCopyLink, Converter={StaticResource BoolToVisibility}}"/>
+                            </StackPanel>
                         </Border>
-                        <ListBox x:Name="SavedParts" Grid.Row="2" ItemsSource="{Binding Display.Parts}"
+                        <ListBox x:Name="SavedParts" SelectionMode="Extended" Grid.Row="2" ItemsSource="{Binding Display.Parts}"
                                  Visibility="{Binding Display.ShowParts, Converter={StaticResource BoolToVisibility}}"
                                  BorderThickness="0" Padding="0" Background="Transparent" ItemContainerStyle="{StaticResource FileRow}"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -471,31 +742,47 @@
                                         <Button DockPanel.Dock="Right" Style="{StaticResource FileOptions}"/>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource CopyFile}"
                                                 AutomationProperties.Name="{Binding File.Name, StringFormat='Copy file {0}'}"/>
-                                        <DockPanel Margin="0,0,18,0" Cursor="Hand" Background="Transparent" ToolTip="{Binding File.Value}"
+                                        <Button Style="{StaticResource PlayFile}"/>
+                                        <DockPanel Margin="0,0,8,0" Cursor="Hand" Background="Transparent" ToolTip="{Binding File.Value}"
                                                    MouseLeftButtonDown="OnFileDragDown" MouseMove="OnFileDragMove" MouseLeftButtonUp="OnFileDragUp">
                                             <TextBlock Style="{StaticResource Grip}" Margin="0,0,14,0"/>
                                             <TextBlock Text="{Binding Number, StringFormat='Part {0:D2}'}" FontWeight="SemiBold"
-                                                       MinWidth="94" VerticalAlignment="Center"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Duration}" Foreground="{StaticResource Muted}"
+                                                       MinWidth="61" VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Duration}" Foreground="{DynamicResource Muted}"
                                                        Typography.NumeralAlignment="Tabular" MinWidth="58" VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Foreground="{DynamicResource Muted}"
+                                                       Typography.NumeralAlignment="Tabular" MinWidth="60" VerticalAlignment="Center"/>
                                             <TextBlock Text="{Binding Range}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                                            <local:SignalWave Samples="{Binding Waveform}" Height="24" Margin="14,0" Foreground="{DynamicResource Accent}"/>
                                         </DockPanel>
                                     </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <Border Grid.Row="3" Padding="0,9,0,0" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0"
+                        <Border x:Name="PlayerStrip" Visibility="Collapsed" Grid.Row="3" CornerRadius="10" Background="{DynamicResource Panel}" Margin="0,7" Padding="9,5">
+                            <DockPanel>
+                                <Button x:Name="PlayPause" Style="{StaticResource PillButton}" Tag="&#xE769;" IsEnabled="False" Click="OnPlayPause"
+                                        AutomationProperties.Name="Pause or resume playback"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Click="OnStopPlayback" Tag="&#xE71A;"
+                                        ToolTip="Stop playback" AutomationProperties.Name="Stop playback"/>
+                                <TextBlock x:Name="PlaybackTime" DockPanel.Dock="Right" Text="00:00" VerticalAlignment="Center" Margin="12,0"/>
+                                <TextBlock x:Name="NowPlaying" MaxWidth="225" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,0"/>
+                                <Slider x:Name="Seek" Minimum="0" Maximum="1" IsEnabled="False" ValueChanged="OnSeek"
+                                        VerticalAlignment="Center" IsMoveToPointEnabled="True" AutomationProperties.Name="Playback position"/>
+                            </DockPanel>
+                        </Border>
+                        <Border Grid.Row="4" Padding="0,9,0,0" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0"
                                 Visibility="{Binding Display.CanClear, Converter={StaticResource BoolToVisibility}}">
                             <DockPanel>
                                 <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Back to setup" Tag="&#xE72B;" Height="36"
                                         Click="OnClear" Style="{StaticResource Quiet}"
                                         ToolTip="Reset the timer and hide results. Files stay on disk."/>
                                 <TextBlock Text="{Binding ResultFooter}" ToolTip="{Binding ResultFooter}" TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource Muted}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                             </DockPanel>
                         </Border>
                     </Grid>
-                    <TextBlock Grid.Row="2" Text="{Binding FileActionStatus}" Foreground="{StaticResource Muted}">
+                    <TextBlock Grid.Row="2" Text="{Binding FileActionStatus}" Foreground="{DynamicResource Muted}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Notice}">
                                 <Style.Triggers>
@@ -513,50 +800,80 @@
                 </Grid>
             </Grid>
         </Grid>
-        <Border x:Name="CompactSurface" Width="392" Height="128" Visibility="Collapsed" Background="{StaticResource Canvas}"
-                BorderBrush="{StaticResource Rule}" BorderThickness="1" Padding="12,5,12,10">
+        <Border x:Name="CompactSurface" Width="388" Height="64" Visibility="Collapsed" Background="{DynamicResource Panel}"
+                BorderBrush="{DynamicResource PanelEdge}" BorderThickness="1" CornerRadius="14" Padding="10,0"
+                MouseEnter="OnCompactEnter" MouseLeave="OnCompactLeave">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="29"/><RowDefinition Height="38"/></Grid.RowDefinitions>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Display.Elapsed}" FontSize="25" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"
-                           VerticalAlignment="Center" AutomationProperties.Name="Elapsed time"/>
-                <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,5,0">
-                    <Ellipse Width="8" Height="8" Fill="{Binding Display.StatusColor}" Margin="0,0,7,0"/>
-                    <TextBlock Text="{Binding Display.Status}" TextWrapping="Wrap" ToolTip="{Binding Display.Status}"
-                               FontWeight="SemiBold" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
-                </DockPanel>
-                <Button x:Name="FullViewButton" Grid.Column="2" Content="Full view" VerticalAlignment="Center" Padding="10,6"
-                        Click="OnFullView" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Return to the full recorder (Ctrl+M)"/>
-                <UniformGrid Grid.Row="1" Grid.ColumnSpan="3" Rows="1" Margin="-7,0,-7,7">
-                    <DockPanel Margin="7,0" Visibility="{Binding UsesMicrophone, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE720;" FontSize="14"
-                                   VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{StaticResource Muted}"/>
-                        <ProgressBar x:Name="CompactMicrophone" Maximum="1" Height="5" Value="{Binding Display.MicrophoneLevel, Mode=OneWay}"
-                                     AutomationProperties.Name="Microphone level" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <DockPanel Margin="7,0" Visibility="{Binding UsesOutput, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE767;" FontSize="14"
-                                   VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{StaticResource Muted}"/>
-                        <ProgressBar x:Name="CompactOutput" Maximum="1" Height="5" Value="{Binding Display.ComputerLevel, Mode=OneWay}"
-                                     AutomationProperties.Name="Computer audio level" VerticalAlignment="Center"/>
-                    </DockPanel>
-                </UniformGrid>
-                <UniformGrid Grid.Row="2" Grid.ColumnSpan="3" Columns="2" WindowChrome.IsHitTestVisibleInChrome="True"
-                             PreviewMouseLeftButtonDown="OnTransportDown">
-                    <Button Content="Finish &amp; save" Tag="&#xE71A;" IsEnabled="{Binding Display.CanFinish}" Click="OnFinish" Margin="0,0,4,0"
-                            ToolTip="Save and return to full view (Ctrl+Shift+S)"/>
-                    <Button Content="{Binding Display.PauseLabel}" Style="{StaticResource Transport}" Margin="4,0,0,0"
-                            IsEnabled="{Binding Display.CanFinish}" Click="OnPause" ToolTip="Pause or resume (Ctrl+P)"/>
-                </UniformGrid>
+                <Grid.RowDefinitions><RowDefinition Height="62"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40"/><ColumnDefinition Width="111"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Control Template="{StaticResource RecorderMark}" Height="41" Width="41" Focusable="False"/>
+                    <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Display.Elapsed}" FontSize="21" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"
+                                   AutomationProperties.Name="Elapsed time"/>
+                        <TextBlock Text="{Binding Display.Status}" Style="{StaticResource StatusDot}" TextTrimming="CharacterEllipsis"
+                                   FontSize="11" Margin="1,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                    <local:SignalWave Grid.Column="2" Samples="{Binding History}" Height="33" Margin="0,0,14,0"
+                                      Foreground="{DynamicResource Accent}" IsHitTestVisible="False"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                                WindowChrome.IsHitTestVisibleInChrome="True" PreviewMouseLeftButtonDown="OnTransportDown">
+                        <Button Content="{Binding Display.PauseLabel}" IsEnabled="{Binding Display.CanFinish}" Click="OnPause"
+                                ToolTip="Pause or resume (Ctrl+P)" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PillButton}">
+                                    <Setter Property="Tag" Value="&#xE769;"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Display.CanResume}" Value="True">
+                                            <Setter Property="Tag" Value="&#xE768;"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Finish &amp; save" Tag="&#xE71A;" Foreground="{DynamicResource Record}" Margin="6,0"
+                                Style="{StaticResource PillButton}" IsEnabled="{Binding Display.CanFinish}" Click="OnFinish"
+                                ToolTip="Finish and save (Ctrl+Shift+S)"/>
+                        <Button x:Name="FullViewButton" Content="Full view" Tag="&#xE8A7;" Click="OnFullView"
+                                Style="{StaticResource PillButton}" ToolTip="Return to full view (Ctrl+M)"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel Grid.Row="1" Margin="5,0" x:Name="CompactDetails" Visibility="Collapsed">
+                    <UniformGrid Rows="1">
+                        <DockPanel Margin="0,0,8,0" Visibility="{Binding UsesMicrophone, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE720;" FontSize="14"
+                                       VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Muted}"/>
+                            <ProgressBar x:Name="CompactMicrophone" Maximum="1" Height="5" Value="{Binding Display.MicrophoneLevel, Mode=OneWay}"
+                                         AutomationProperties.Name="Microphone level" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="8,0,0,0" Visibility="{Binding UsesOutput, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE767;" FontSize="14"
+                                       VerticalAlignment="Center" Margin="0,0,7,0" Foreground="{DynamicResource Muted}"/>
+                            <ProgressBar x:Name="CompactOutput" Maximum="1" Height="5" Value="{Binding Display.ComputerLevel, Mode=OneWay}"
+                                         AutomationProperties.Name="Computer audio level" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </UniformGrid>
+                    <TextBlock Text="{Binding Display.SessionProgress}" FontSize="12" Margin="0,10,0,0"
+                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
             </Grid>
         </Border>
-        <Border x:Name="Overlay" Visibility="Collapsed" Background="{StaticResource Shade}" Padding="28"
+        <Border x:Name="Overlay" Visibility="Collapsed" Background="{DynamicResource Shade}" Padding="28"
                 KeyboardNavigation.TabNavigation="Cycle" WindowChrome.IsHitTestVisibleInChrome="True">
-            <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="22" MaxWidth="580" VerticalAlignment="Center">
+            <Border Background="{DynamicResource Panel}" CornerRadius="10" Padding="22" MaxWidth="580" VerticalAlignment="Center">
                 <Grid>
                     <StackPanel x:Name="AboutPanel" Visibility="Collapsed">
                         <TextBlock Text="About SoundSeal" FontSize="21" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="VersionLabel" Foreground="{StaticResource Muted}" Margin="0,4,0,22"/>
+                        <TextBlock x:Name="VersionLabel" Foreground="{DynamicResource Muted}" Margin="0,4,0,22"/>
+                        <DockPanel Margin="0,0,0,17">
+                            <TextBlock Text="Appearance" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,15,0"/>
+                            <ComboBox x:Name="ThemeSelector" AutomationProperties.Name="Appearance" Width="140" SelectionChanged="OnAppearance">
+                                <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="System"/>
+                            </ComboBox>
+                            <CheckBox x:Name="MicaToggle" Margin="24,0,0,0" Content="Mica backdrop" Checked="OnAppearance" Unchecked="OnAppearance"/>
+                        </DockPanel>
                         <TextBlock Text="Keyboard shortcuts" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
                         <UniformGrid Columns="2" TextBlock.LineHeight="27">
                             <TextBlock Text="Start recording"/><TextBlock Text="Ctrl+R"/>
@@ -564,7 +881,7 @@
                             <TextBlock Text="Finish and save"/><TextBlock Text="Ctrl+Shift+S"/>
                             <TextBlock Text="Toggle compact view"/><TextBlock Text="Ctrl+M"/>
                             <TextBlock Text="Open folder"/><TextBlock Text="Ctrl+O"/>
-                            <TextBlock Text="Copy selected file"/><TextBlock Text="Ctrl+C"/>
+                            <TextBlock Text="Copy selected files"/><TextBlock Text="Ctrl+C"/>
                             <TextBlock Text="Open log folder"/><TextBlock Text="Ctrl+L"/>
                         </UniformGrid>
                         <Button x:Name="CloseAbout" Content="Close" HorizontalAlignment="Right" Click="OnCancel" Margin="0,18,0,0"/>
@@ -578,10 +895,21 @@
                         </DockPanel>
                         <ListBox x:Name="Folders" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedName}" Height="165" Margin="0,10,0,4" AutomationProperties.Name="Subfolders"
                                  MouseDoubleClick="OnEnterFolder" KeyDown="OnFolderKey"/>
-                        <TextBlock x:Name="FolderNotice" Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{StaticResource Warning}"/>
+                        <TextBlock x:Name="FolderNotice" Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource Warning}"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                             <Button Content="Cancel" Click="OnCancel" Margin="0,0,6,0"/>
                             <Button Content="Select folder" Click="OnChoose" Style="{StaticResource Primary}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="RenamePanel" Visibility="Collapsed">
+                        <TextBlock Text="Rename recording" FontWeight="SemiBold" FontSize="20"/>
+                        <TextBlock Text="This changes the file names on disk. Extensions and part numbers stay the same."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,15"/>
+                        <TextBox x:Name="RecordingNameField" Height="36" AutomationProperties.Name="Recording name" MaxLength="200"/>
+                        <TextBlock x:Name="RenameNotice" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Keep original" Click="OnCancel" Margin="0,0,6,0"/>
+                            <Button Content="Save name" IsDefault="True" Style="{StaticResource Primary}" Click="OnSaveName"/>
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="ExitPanel" Visibility="Collapsed">

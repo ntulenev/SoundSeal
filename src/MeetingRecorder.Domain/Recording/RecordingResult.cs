@@ -60,6 +60,33 @@ public sealed record RecordingResult
     /// <summary>Captured durations in publication order.</summary>
     public IReadOnlyList<RecordingDuration> PublishedDurations { get; }
 
+    /// <summary>Updates names without changing frame counts or measured audio.</summary>
+    /// <param name="files">The complete set of current paths in part order.</param>
+    public RecordingResult Renamed(IReadOnlyList<RecordingFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (!IsSuccessful || files.Count != PublishedParts.Count || files.Distinct().Count() != files.Count)
+        {
+            throw new ArgumentException("Every saved part needs a distinct path.", nameof(files));
+        }
+
+        var renamed = PublishedParts.Select((part, index) =>
+            new PublishedPart(files[index], part.Frames, part.Overview));
+        return new RecordingResult(files[^1], Frames, null, true, [.. renamed]);
+    }
+
+    /// <summary>Records the publication of a measured output file.</summary>
+    /// <param name="file">The published path.</param>
+    /// <param name="frames">Number of committed mono samples.</param>
+    /// <param name="problem">Capture interruption if applicable.</param>
+    /// <param name="overview">Measurements collected while writing.</param>
+    public static RecordingResult PublishedFile(RecordingFile file, FrameCount frames,
+        RecordingProblem? problem, AudioOverview overview)
+    {
+        ArgumentNullException.ThrowIfNull(overview);
+        return new RecordingResult(file, frames, problem, true, [new PublishedPart(file, frames, overview)]);
+    }
+
     /// <summary>Compares the session outcome and ordered file links by value.</summary>
     /// <param name="other">The recording result to compare by value.</param>
     public bool Equals(RecordingResult? other) => other is not null && Path == other.Path

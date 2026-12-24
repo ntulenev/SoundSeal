@@ -61,7 +61,7 @@ internal sealed class SegmentedFileDestination : IRecordingDestination
                 var written = _current.Frames.Value;
                 var frames = FramesToWrite(bytes, block.SourcePeaks, written, out var split);
                 var length = frames * sizeof(short);
-                _current.Append(new Pcm16Block(bytes[..length]));
+                _current.Append(new Pcm16Block(bytes[..length], block.SourcePeaks));
                 bytes = bytes[length..];
                 if (split)
                 {

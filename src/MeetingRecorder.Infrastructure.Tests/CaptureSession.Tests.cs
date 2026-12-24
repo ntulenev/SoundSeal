@@ -52,7 +52,8 @@ public sealed class CaptureSessionTests : IDisposable
             }, new TestLogger<CaptureInterval>());
             var factory = new Mock<ICaptureFactory>(MockBehavior.Strict);
             factory.Setup(f => f.OpenAsync(settings, It.Is<CancellationToken>(t => t.CanBeCanceled))).ReturnsAsync(session);
-            using var recorder = new RecordingCoordinator(factory.Object, clock.Object, new TestLogger<RecordingCoordinator>());
+            using var recorder = new RecordingCoordinator(factory.Object, clock.Object,
+                new TestLogger<RecordingCoordinator>(), Mock.Of<IRecordingStore>());
 
             // Act
             await recorder.StartAsync(settings, cancellationToken);
@@ -112,14 +113,21 @@ public sealed class CaptureSessionTests : IDisposable
     public Task DeviceLossShouldSaveAvailableAudio() =>
         TestDeadline.Run(async cancellationToken =>
         {
-            using var mic = new TestEndpoint();
+            // Queue the packet before capture starts. A delayed test continuation
+            // must not put its timestamp behind the mixer's committed watermark.
+            long now = 0;
+            var clock = new Mock<IRecordingClock>(MockBehavior.Strict);
+            clock.SetupGet(c => c.Now).Returns(() => Interlocked.Read(ref now));
+            using var mic = new TestEndpoint { NextPacket = MixingTests.Tone(false, 0, 0, 0.03, 440) };
             using var output = new TestEndpoint();
-            using var session = Create(mic, output);
+            using var destination = FileDestination.Create(_folder.FullName, DateTime.Now, new TestLogger<WaveRecordingStore>());
+            using var session = new CaptureSession(new("mic", "out", _folder.FullName), clock.Object,
+                destination, (_, loopback) => loopback ? output : mic, new TestLogger<CaptureInterval>());
             var fault = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             session.Interrupted += (_, _) => fault.TrySetResult();
-            var start = await session.BeginIntervalAsync(cancellationToken);
-            mic.NextPacket = MixingTests.Tone(false, 0, start.Ticks, 0.03, 440);
-            await Task.Delay(45, cancellationToken);
+            await session.BeginIntervalAsync(cancellationToken);
+            await WaitForSignalAsync(() => Volatile.Read(ref mic.NextPacket) is null, cancellationToken);
+            Interlocked.Exchange(ref now, TimeSpan.FromMilliseconds(45).Ticks);
             output.FailRead = true;
             await fault.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
 

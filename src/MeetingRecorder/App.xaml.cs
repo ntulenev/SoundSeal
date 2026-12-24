@@ -48,6 +48,7 @@ public partial class App : System.Windows.Application
                 {
                     AppDomain.CurrentDomain.UnhandledException -= handler;
                 }
+                _host.Services.GetRequiredService<RecorderPreferences>().Save(RecorderPreferences.FilePath);
                 _host.Dispose();
             }
         }
@@ -69,7 +70,8 @@ public partial class App : System.Windows.Application
         builder.AddRecorderErrorLog(logFolder.Value);
         _ = builder.Services.AddMeetingRecorderApplication()
             .AddMeetingRecorderInfrastructure(builder.Configuration)
-            .AddMeetingRecorderPresentation(logFolder);
+            .AddMeetingRecorderPresentation(logFolder)
+            .AddSingleton(RecorderPreferences.Load(RecorderPreferences.FilePath));
         _host = builder.Build();
         var logger = _host.Services.GetRequiredService<ILogger<App>>();
         _unhandledExceptionHandler = (_, args) =>
